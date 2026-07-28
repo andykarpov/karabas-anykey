@@ -22,3 +22,4 @@ const int TOTAL_PINS = 26;
 #endif
 
 #define HID_KEY_FN 0xFE
+#define HID_KEY_NONE 0x00

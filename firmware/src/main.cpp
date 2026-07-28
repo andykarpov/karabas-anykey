@@ -27,6 +27,8 @@ bool isPollingMode = false;
 bool isFnPressed = false;
 uint8_t activeReportCodes[6] = { 0 };
 uint8_t activeModifiers = 0;
+uint8_t prevReportCodes[6] = { 0 };
+uint8_t prevModifiers = 0;
 int activeCount = 0;
 uint8_t const desc_hid_report[] = {TUD_HID_REPORT_DESC_KEYBOARD()};
 
@@ -37,7 +39,8 @@ bool ledState = false;
 unsigned long lastCommandTime = 0;
 unsigned long lastDebugPrint = 0;
 
-Adafruit_USBD_HID usb_hid;
+//Adafruit_USBD_HID usb_hid;
+Adafruit_USBD_HID usb_hid(desc_hid_report, sizeof(desc_hid_report), HID_ITF_PROTOCOL_KEYBOARD, 2, false);
 
 void updateLedIndicator() {
   unsigned long currentMillis = millis();
@@ -308,7 +311,7 @@ void saveConfigToFile(const String& jsonString) {
 
 void resetAllPins() {
   for (int i = 0; i < TOTAL_PINS; i++) {
-    pinMode(RIBBON_PINS[i], INPUT);
+    pinMode(RIBBON_PINS[i], INPUT_PULLUP);
   }
 }
 
@@ -356,75 +359,11 @@ void scanAllPairs() {
         return; 
       }
     }
-    pinMode(RIBBON_PINS[i], INPUT);
+    pinMode(RIBBON_PINS[i], INPUT_PULLUP);
   }
 }
 
-void setup()
-{
-  pinMode(PIN_BTN1, INPUT_PULLUP); 
-  pinMode(PIN_LED1, OUTPUT); digitalWrite(PIN_LED1, HIGH);
-  pinMode(PIN_EXT1, INPUT_PULLUP);
-  pinMode(PIN_EXT2, INPUT_PULLUP);
-  resetAllPins();
-
-  usb_hid.setPollInterval(2);
-  usb_hid.setReportDescriptor(desc_hid_report, sizeof(desc_hid_report));
-  usb_hid.begin();
-
-  // Даем питанию на плате стабилизироваться перед опросом кнопки
-  delay(50);
-
-  if (!LittleFS.begin()) {
-    Serial.println("LittleFS Mount Failed. Formatting partition...");
-    LittleFS.format();
-    LittleFS.begin();
-  }
-
-#if WAIT_SERIAL
-  while ( !Serial ) yield();   // wait for native usb
-#endif
-
-  Serial.begin(115200);
-
-  // ПРОВЕРКА ХАРДВЕРНОЙ КНОПКИ CFG ПРИ СТАРТЕ ПЛАТЫ
-  if (digitalRead(PIN_BTN1) == LOW) {
-    // Пользователь зажал PIN_BTN1 во время подачи питания / ребута
-    Serial.println("FACTORY RESET: PIN_BTN1 detected LOW at startup.");
-    
-    // Показываем визуально, что сброс начался (быстрое мерцание в течение 1 сек)
-    for(int i=0; i<10; i++) {
-      digitalWrite(PIN_LED1, HIGH); delay(50);
-      digitalWrite(PIN_LED1, LOW);  delay(50);
-    }
-    
-    // Удаляем файл конфигурации, если он существовал
-    if (LittleFS.exists("/config.json")) {
-      LittleFS.remove("/config.json");
-      Serial.println("SUCCESS: Configuration deleted from LittleFS.");
-    }
-    
-    // Оставляем плату в дефолтном состоянии без загрузки
-    currentLedMode = LED_NO_CONFIG;
-  } else {
-    // Обычный старт: загружаем конфиг из LittleFS
-    loadConfigFromFile();
-  }
-
-  resetAllPins();
-}
-
-void setup1() {
-  // nothing yet
-}
-
-void loop()
-{
-  updateLedIndicator();
-
-  static bool prev_btn1 = false;
-  bool btn1 = !digitalRead(PIN_BTN1);
-
+void processCommand() {
   if (Serial.available() > 0) {
     String command = Serial.readStringUntil('\n');
     command.trim();
@@ -467,44 +406,38 @@ void loop()
       }
     }
   }
+}
 
-  if (isPollingMode) {
-    scanAllPairs();
-    delay(10);
-    return;
-  }
-
-  if (totalConfiguredKeys == 0 || rowsCount == 0) return;
-
-  if (!usb_hid.ready()) {
-    // Если HID не готов, мигаем светодиодом в особом ритме (сбой USB)
-    if (millis() % 200 < 100) digitalWrite(PIN_LED1, HIGH);
-    else digitalWrite(PIN_LED1, LOW);
-    return; 
-  }
-
-  // Шаг A: Переводим все столбцы в режим ожидания (INPUT_PULLUP)
+void scanMatrix() {
+  // Переводим все столбцы в режим ожидания (INPUT_PULLUP)
   for (int c = 0; c < colsCount; c++) {
     pinMode(colPins[c], INPUT_PULLUP);
   }
 
-  // Шаг B: Поочередно активируем строки и мгновенно считываем все столбцы
+  // Поочередно активируем строки и считываем столбцы
   for (int r = 0; r < rowsCount; r++) {
     pinMode(rowPins[r], OUTPUT);
     digitalWrite(rowPins[r], LOW); // Подаем логический ноль на текущую строку
-    
-    delayMicroseconds(5); // Время на стабилизацию уровня емкости затворов
+    delayMicroseconds(40); // Время на стабилизацию уровня емкости затворов
 
     for (int c = 0; c < colsCount; c++) {
       // Если на столбце считали LOW, значит на пересечении строки r и столбца c есть контакт
       matrixState[r][c] = (digitalRead(colPins[c]) == LOW) ? 1 : 0;
     }
 
-    // Возвращаем строку в нейтральное состояние Z-прерывания (INPUT)
-    pinMode(rowPins[r], INPUT);
+    // Возвращаем строку в нейтральное состояние Z
+    pinMode(rowPins[r], INPUT_PULLUP);
+    delayMicroseconds(40);
   }
+}
 
-  // Шаг C: Извлекаем состояние слоя FN из буфера matrixState
+void processMatrix() {
+  // сбрасываем модификаторы и массив hid-кодов репорта
+  activeCount = 0;
+  memset(activeReportCodes, 0, sizeof(activeReportCodes));
+  activeModifiers = 0;
+
+  // Извлекаем состояние слоя FN из буфера matrixState
   isFnPressed = false;
   for (int i = 0; i < totalConfiguredKeys; i++) {
     if (keys[i].baseCode == HID_KEY_FN) { // Ищем кнопку макроса FN
@@ -515,25 +448,20 @@ void loop()
     }
   }
 
-  // Шаг D: Формируем финальный HID Report на основе считанного состояния
-  activeCount = 0;
-  memset(activeReportCodes, 0, sizeof(activeReportCodes));
-  activeModifiers = 0;
-
+  // формируем activeModifiers, activeReportCodes из буфера matrixState
   for (int i = 0; i < totalConfiguredKeys; i++) {
     if (keys[i].baseCode == HID_KEY_FN) continue; // Пропускаем сам макрос FN
 
-    // Проверяем, нажата ли кнопка физически, используя буфер matrixState
     if (matrixState[keys[i].rowIdx][keys[i].colIdx] == 1) {
       uint8_t targetCode = isFnPressed ? keys[i].fnCode : keys[i].baseCode;
       bool isTargetModifier = isFnPressed ? keys[i].isFnModifier : keys[i].isBaseModifier;
 
-      if (isFnPressed && targetCode == 0x00) {
+      if (isFnPressed && targetCode == HID_KEY_NONE) {
         targetCode = keys[i].baseCode;
         isTargetModifier = keys[i].isBaseModifier;
       }
 
-      if (targetCode != 0x00) {
+      if (targetCode != HID_KEY_NONE) {
         if (isTargetModifier) {
           activeModifiers |= targetCode;
         } else if (activeCount < 6) {
@@ -542,55 +470,118 @@ void loop()
       }
     }
   }
+}
 
-  // ВЫВОД ОТЛАДКИ В МИТИНГ ПОРТА (раз в 1.5 секунды)
-  if (millis() - lastDebugPrint > 1500) {
-    lastDebugPrint = millis();
-    Serial.println("--- [DEBUG KEYBOARD STATE] ---");
-    Serial.print("USB HID Ready: "); Serial.println(usb_hid.ready() ? "YES" : "NO");
-    Serial.print("FN Layer Active: "); Serial.println(isFnPressed ? "YES" : "NO");
-    Serial.print("Modifiers Byte: 0x"); Serial.println(activeModifiers, HEX);
-    Serial.print("Active Keys Count: "); Serial.println(activeCount);
-    
-    // Выведем, какие конкретно кнопки сейчас зажаты по мнению платы
-    for(int i=0; i<totalConfiguredKeys; i++) {
-      if (matrixState[keys[i].rowIdx][keys[i].colIdx] == 1) {
-        Serial.print(" -> Физически зажата кнопка на сетке. Индекс: ");
-        Serial.println(i);
-      }
-    }
+void setup()
+{
+  pinMode(PIN_BTN1, INPUT_PULLUP); 
+  pinMode(PIN_LED1, OUTPUT); digitalWrite(PIN_LED1, HIGH);
+  pinMode(PIN_EXT1, INPUT_PULLUP);
+  pinMode(PIN_EXT2, INPUT_PULLUP);
+  resetAllPins();
+
+#if WAIT_SERIAL
+  while ( !Serial ) yield();   // wait for native usb
+#endif
+
+  Serial.begin(115200);
+  usb_hid.begin();
+
+  // If already enumerated, additional class driverr begin() e.g msc, hid, midi won't take effect until re-enumeration
+  if (TinyUSBDevice.mounted()) {
+    TinyUSBDevice.detach();
+    delay(10);
+    TinyUSBDevice.attach();
   }
 
-  // todo: prevActiveModifiers, prevActiveReportCodes, сравнивать, слать только если есть разница
-  // todo: слать в очередь для PS/2 транслятора в ядро 2
-  usb_hid.keyboardReport(0, activeModifiers, activeReportCodes);
-  delay(10);
+  if (!LittleFS.begin()) {
+    Serial.println("LittleFS Mount Failed. Formatting partition...");
+    LittleFS.format();
+    LittleFS.begin();
+  }
+
+  // ПРОВЕРКА ХАРДВЕРНОЙ КНОПКИ CFG ПРИ СТАРТЕ ПЛАТЫ
+  if (digitalRead(PIN_BTN1) == LOW) {
+    // Пользователь зажал PIN_BTN1 во время подачи питания / ребута
+    Serial.println("FACTORY RESET: PIN_BTN1 detected LOW at startup.");
+    
+    // Показываем визуально, что сброс начался (быстрое мерцание в течение 1 сек)
+    for(int i=0; i<10; i++) {
+      digitalWrite(PIN_LED1, HIGH); delay(50);
+      digitalWrite(PIN_LED1, LOW);  delay(50);
+    }
+    
+    // Удаляем файл конфигурации, если он существовал
+    if (LittleFS.exists("/config.json")) {
+      LittleFS.remove("/config.json");
+      Serial.println("SUCCESS: Configuration deleted from LittleFS.");
+    }
+    
+    // Оставляем плату в дефолтном состоянии без загрузки
+    currentLedMode = LED_NO_CONFIG;
+  } else {
+    // Обычный старт: загружаем конфиг из LittleFS
+    loadConfigFromFile();
+  }
+
+  resetAllPins();
+}
+
+void setup1() {
+  // nothing yet
+}
+
+void loop()
+{
+  updateLedIndicator();
+
+  #ifdef TINYUSB_NEED_POLLING_TASK
+  // Manual call tud_task since it isn't called by Core's background
+  TinyUSBDevice.task();
+  #endif
+
+  static bool prev_btn1 = false;
+  bool btn1 = !digitalRead(PIN_BTN1);
+
+  processCommand();
+
+  if (isPollingMode) {
+    scanAllPairs();
+    delay(10);
+    return;
+  }
+
+  if (totalConfiguredKeys == 0 || rowsCount == 0) return;
+
+  resetAllPins();
+  scanMatrix();
+  processMatrix();
+
+  bool modifiersChanged = (activeModifiers != prevModifiers);
+  bool keysChanged = (memcmp(activeReportCodes, prevReportCodes, 6) != 0);
+
+  if (modifiersChanged || keysChanged) {
+
+    if (TinyUSBDevice.suspended()) {
+      // Wake up host if we are in suspend mode
+      // and REMOTE_WAKEUP feature is enabled by host
+      TinyUSBDevice.remoteWakeup();
+    }
+
+    // skip if hid is not ready e.g still transferring previous report
+    if (!usb_hid.ready()) return;
+
+    prevModifiers = activeModifiers;
+    memcpy(prevReportCodes, activeReportCodes, 6);
+    usb_hid.keyboardReport(0, activeModifiers, activeReportCodes);
+    delay(2);
+  }
+
+  delay(8);
 
 }
 
 void loop1()
 {
   // nothing yet
-}
-
-// Вызывается, когда устройство успешно примонтировано к ОС (USB Mount)
-void tud_mount_cb(void) {
-  // Мигнем светодиодом 3 раза при успешном подключении USB HID к компьютеру
-  for(int i=0; i<3; i++) {
-    digitalWrite(PIN_LED1, HIGH); delay(100);
-    digitalWrite(PIN_LED1, LOW);  delay(100);
-  }
-}
-
-// Вызывается, когда ПК отправляет устройство в сон (Suspending)
-void tud_suspend_cb(bool remote_wakeup_en) {
-  (void) remote_wakeup_en;
-  // Если устройство ушло в сон — гасим светодиод. 
-  // Если он погас после END_CONFIG — проблема в дескрипторе USB на стороне ОС.
-  currentLedMode = LED_OFF;
-}
-
-// Вызывается, когда устройство "просыпается"
-void tud_resume_cb(void) {
-  currentLedMode = LED_WORKING;
 }
