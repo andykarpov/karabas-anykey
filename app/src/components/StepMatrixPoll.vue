@@ -38,7 +38,7 @@
       <!-- Лог сопоставления -->
       <div class="bg-gray-900 p-4 rounded-lg max-h-48 overflow-y-auto font-mono text-xs space-y-1">
         <div v-for="(log, idx) in store.config.matrixMap" :key="idx" class="text-emerald-400 flex items-center justify-between">
-          <span>✓ {{ store.config.keyNames[log.keyIndex] }} → Контакты шлейфа: [{{ log.pinA }}] и [{{ log.pinB }}]</span>
+          <span>✓ {{ store.config.hidLayers.base[log.keyIndex].replace('KEY_', '') }} → Контакты: [{{ log.pinA }}] и [{{ log.pinB }}]</span>
           <span class="text-[10px] text-gray-600">#{{ idx + 1 }}</span>
         </div>
         <div v-if="isListening && !isDelaying" class="text-amber-400 animate-pulse">Ожидание замыкания контактов...</div>
@@ -64,7 +64,13 @@ const pollingIndex = ref(0);
 const lastRegisteredPair = ref({ pinA: null, pinB: null });
 let activeTimeoutId = null; // Для управления отменой таймеров
 
-const currentTargetKeyName = computed(() => store.config.keyNames[pollingIndex.value] || 'Опрос завершен');
+const currentTargetKeyName = computed(() => {
+  const hidCode = store.config.hidLayers.base[pollingIndex.value];
+  if (!hidCode) return 'Опрос завершен';
+  
+  // Выводим чистый макрос, например "ESC", "SPACE", "A"
+  return hidCode.replace('KEY_', ''); 
+});
 
 const connectDevice = async () => {
   console.log('🔌 [WebSerial]: Попытка запроса порта...');

@@ -35,6 +35,7 @@ unsigned long lastLedToggle = 0;
 bool ledState = false;
 
 unsigned long lastCommandTime = 0;
+unsigned long lastDebugPrint = 0;
 
 Adafruit_USBD_HID usb_hid;
 
@@ -181,53 +182,77 @@ uint8_t getHidCodeFromString(const char* str, bool& isModifier) {
 
 // Функция применения конфигурации из JSON-строки
 void applyConfiguration(const String& jsonString) {
-  JsonDocument doc;
+  JsonDocument doc; // Синтаксис ArduinoJson v7 (динамическое ОЗУ)
   DeserializationError error = deserializeJson(doc, jsonString);
-
+  
   if (error) {
-    Serial.print(F("JSON Parsing failed: "));
+    Serial.print("❌ deserializeJson error: ");
     Serial.println(error.f_str());
+    currentLedMode = LED_NO_CONFIG;
     return;
   }
 
-  totalConfiguredKeys = doc["totalKeys"];
-  JsonArray rPins = doc["topology"]["rowPins"];
-  JsonArray cPins = doc["topology"]["colPins"];
+  // ОТЛАДКА СТРУКТУРЫ v7: Проверяем физическое наличие ключей в прилетевшем JSON
+  if (!doc.containsKey("totalKeys")) Serial.println("⚠ WARNING: 'totalKeys' missing in JSON!");
+  if (!doc.containsKey("topology"))  Serial.println("⚠ WARNING: 'topology' missing in JSON!");
+  
+  totalConfiguredKeys = doc["totalKeys"] | 0; // Защита fallback (| 0)
+  
+  // Безопасное извлечение массивов в v7 через as<JsonArray>()
+  JsonArray rPins = doc["topology"]["rowPins"].as<JsonArray>();
+  JsonArray cPins = doc["topology"]["colPins"].as<JsonArray>();
+  
   rowsCount = rPins.size();
   colsCount = cPins.size();
 
+  // Логируем в Serial то, что удалось вытащить из JSON
+  Serial.print("🔍 Configured Keys read: "); Serial.println(totalConfiguredKeys);
+  Serial.print("🔍 Topology Rows parsed: "); Serial.println(rowsCount);
+  Serial.print("🔍 Topology Cols parsed: "); Serial.println(colsCount);
+
+  if (totalConfiguredKeys == 0 || rowsCount == 0) {
+    Serial.println("🛑 Critial error: totalKeys or rowsCount is ZERO. Aborting setup.");
+    currentLedMode = LED_NO_CONFIG;
+    return; // Вот тут код раньше молча вылетал в loop()
+  }
+
+  // Очистка и перевыделение памяти под топологию
   if (rowPins != nullptr) delete[] rowPins;
   if (colPins != nullptr) delete[] colPins;
   rowPins = new int[rowsCount];
   colPins = new int[colsCount];
 
-  for(int i=0; i<rowsCount; i++) rowPins[i] = rPins[i];
-  for(int i=0; i<colsCount; i++) colPins[i] = cPins[i];
+  for(int i = 0; i < rowsCount; i++) rowPins[i] = rPins[i];
+  for(int i = 0; i < colsCount; i++) colPins[i] = cPins[i];
 
+  // Перевыделение памяти под ключи
   if (keys != nullptr) delete[] keys;
   keys = new KeyConfig[totalConfiguredKeys];
 
-  JsonArray matrixMap = doc["matrixMap"];
-  JsonArray baseLayer = doc["hidLayers"]["base"];
-  JsonArray fnLayer = doc["hidLayers"]["fn"];
+  JsonArray matrixMap = doc["matrixMap"].as<JsonArray>();
+  JsonArray baseLayer = doc["hidLayers"]["base"].as<JsonArray>();
+  JsonArray fnLayer = doc["hidLayers"]["fn"].as<JsonArray>();
 
   for (int i = 0; i < totalConfiguredKeys; i++) {
-    int pinA = matrixMap[i]["pinA"];
-    int pinB = matrixMap[i]["pinB"];
+    int pinA = matrixMap[i]["pinA"] | 0;
+    int pinB = matrixMap[i]["pinB"] | 0;
 
-    // Находим, какими по счету индексами в топологии являются пины этой кнопки
     keys[i].rowIdx = -1;
     keys[i].colIdx = -1;
-    for(int r=0; r<rowsCount; r++) { if(rowPins[r] == pinA) { keys[i].rowIdx = r; break; } }
-    for(int c=0; c<colsCount; c++) { if(colPins[c] == pinB) { keys[i].colIdx = c; break; } }
+    for(int r = 0; r < rowsCount; r++) { if(rowPins[r] == pinA) { keys[i].rowIdx = r; break; } }
+    for(int c = 0; c < colsCount; c++) { if(colPins[c] == pinB) { keys[i].colIdx = c; break; } }
 
     bool isMod = false;
-    keys[i].baseCode = getHidCodeFromString(baseLayer[i], isMod);
+    // Безопасное чтение строк в v7 через as<const char*>()
+    keys[i].baseCode = getHidCodeFromString(baseLayer[i].as<const char*>(), isMod);
     keys[i].isBaseModifier = isMod;
-    keys[i].fnCode = getHidCodeFromString(fnLayer[i], isMod);
+    
+    keys[i].fnCode = getHidCodeFromString(fnLayer[i].as<const char*>(), isMod);
     keys[i].isFnModifier = isMod;
   }
-  Serial.println("SUCCESS: Grid optimized configuration applied");
+  
+  currentLedMode = LED_WORKING;
+  Serial.println("🚀 SUCCESS: Matrix scanner activated, keyboard operational!");
 }
 
 // Загрузка конфигурации из файла во Flash-памяти
@@ -247,6 +272,12 @@ void loadConfigFromFile() {
 
   String jsonString = configFile.readString();
   configFile.close();
+
+  Serial.println("--- [RAW FLASH LITTLEFS CONTENT] ---");
+  Serial.print("File size on disk: "); Serial.print(jsonString.length()); Serial.println(" bytes.");
+  Serial.println("Content:");
+  Serial.println(jsonString); // Позволит увидеть, не обрезана ли строка на полуслове
+  Serial.println("------------------------------------");
 
   Serial.println("Config loaded from Flash memory successfully.");
   applyConfiguration(jsonString);
@@ -336,6 +367,11 @@ void setup()
   pinMode(PIN_EXT1, INPUT_PULLUP);
   pinMode(PIN_EXT2, INPUT_PULLUP);
   resetAllPins();
+
+  usb_hid.setPollInterval(2);
+  usb_hid.setReportDescriptor(desc_hid_report, sizeof(desc_hid_report));
+  usb_hid.begin();
+
   // Даем питанию на плате стабилизироваться перед опросом кнопки
   delay(50);
 
@@ -374,10 +410,6 @@ void setup()
     // Обычный старт: загружаем конфиг из LittleFS
     loadConfigFromFile();
   }
-
-  usb_hid.setPollInterval(2);
-  usb_hid.setReportDescriptor(desc_hid_report, sizeof(desc_hid_report));
-  usb_hid.begin();
 
   resetAllPins();
 }
@@ -442,7 +474,14 @@ void loop()
     return;
   }
 
-  if (totalConfiguredKeys == 0 || rowsCount == 0 || !usb_hid.ready()) return;
+  if (totalConfiguredKeys == 0 || rowsCount == 0) return;
+
+  if (!usb_hid.ready()) {
+    // Если HID не готов, мигаем светодиодом в особом ритме (сбой USB)
+    if (millis() % 200 < 100) digitalWrite(PIN_LED1, HIGH);
+    else digitalWrite(PIN_LED1, LOW);
+    return; 
+  }
 
   // Шаг A: Переводим все столбцы в режим ожидания (INPUT_PULLUP)
   for (int c = 0; c < colsCount; c++) {
@@ -504,6 +543,24 @@ void loop()
     }
   }
 
+  // ВЫВОД ОТЛАДКИ В МИТИНГ ПОРТА (раз в 1.5 секунды)
+  if (millis() - lastDebugPrint > 1500) {
+    lastDebugPrint = millis();
+    Serial.println("--- [DEBUG KEYBOARD STATE] ---");
+    Serial.print("USB HID Ready: "); Serial.println(usb_hid.ready() ? "YES" : "NO");
+    Serial.print("FN Layer Active: "); Serial.println(isFnPressed ? "YES" : "NO");
+    Serial.print("Modifiers Byte: 0x"); Serial.println(activeModifiers, HEX);
+    Serial.print("Active Keys Count: "); Serial.println(activeCount);
+    
+    // Выведем, какие конкретно кнопки сейчас зажаты по мнению платы
+    for(int i=0; i<totalConfiguredKeys; i++) {
+      if (matrixState[keys[i].rowIdx][keys[i].colIdx] == 1) {
+        Serial.print(" -> Физически зажата кнопка на сетке. Индекс: ");
+        Serial.println(i);
+      }
+    }
+  }
+
   // todo: prevActiveModifiers, prevActiveReportCodes, сравнивать, слать только если есть разница
   // todo: слать в очередь для PS/2 транслятора в ядро 2
   usb_hid.keyboardReport(0, activeModifiers, activeReportCodes);
@@ -514,4 +571,26 @@ void loop()
 void loop1()
 {
   // nothing yet
+}
+
+// Вызывается, когда устройство успешно примонтировано к ОС (USB Mount)
+void tud_mount_cb(void) {
+  // Мигнем светодиодом 3 раза при успешном подключении USB HID к компьютеру
+  for(int i=0; i<3; i++) {
+    digitalWrite(PIN_LED1, HIGH); delay(100);
+    digitalWrite(PIN_LED1, LOW);  delay(100);
+  }
+}
+
+// Вызывается, когда ПК отправляет устройство в сон (Suspending)
+void tud_suspend_cb(bool remote_wakeup_en) {
+  (void) remote_wakeup_en;
+  // Если устройство ушло в сон — гасим светодиод. 
+  // Если он погас после END_CONFIG — проблема в дескрипторе USB на стороне ОС.
+  currentLedMode = LED_OFF;
+}
+
+// Вызывается, когда устройство "просыпается"
+void tud_resume_cb(void) {
+  currentLedMode = LED_WORKING;
 }

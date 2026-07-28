@@ -90,7 +90,7 @@
       <button @click="store.prevStep" :disabled="store.currentStep === 1" class="px-6 py-2 bg-gray-700 rounded-lg hover:bg-gray-600 disabled:opacity-50 flex items-center gap-2">
         <BaseIcon name="arrow-left" className="w-4 h-4" /> Назад
       </button>
-      <button @click="handleNext" :disabled="!store.isStepValid || store.currentStep === 6" class="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-500 disabled:opacity-50 flex items-center gap-2">
+      <button @click="handleNext" :disabled="!store.isStepValid || store.currentStep === 5" class="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-500 disabled:opacity-50 flex items-center gap-2">
         Вперед <BaseIcon name="arrow-right" className="w-4 h-4" />
       </button>
     </footer>
@@ -104,9 +104,8 @@ import { useWizardStore } from './stores/wizardStore';
 import QuickUploadPanel from './components/QuickUploadPanel.vue';
 import StepGeneral from './components/StepGeneral.vue';
 import StepLayout from './components/StepLayout.vue';
-import StepKeyNames from './components/StepKeyNames.vue';
-import StepMatrixPoll from './components/StepMatrixPoll.vue';
 import StepHidMapping from './components/StepHidMapping.vue';
+import StepMatrixPoll from './components/StepMatrixPoll.vue';
 import StepFinish from './components/StepFinish.vue';
 
 const store = useWizardStore();
@@ -115,10 +114,9 @@ const currentStepComponent = computed(() => {
   switch (store.currentStep) {
     case 1: return StepGeneral;
     case 2: return StepLayout;
-    case 3: return StepKeyNames;
+    case 3: return StepHidMapping;
     case 4: return StepMatrixPoll;
-    case 5: return StepHidMapping;
-    case 6: return StepFinish;
+    case 5: return StepFinish;
     default: return StepGeneral;
   }
 });
@@ -134,11 +132,8 @@ const resetToHome = () => {
 };
 
 const handleNext = () => {
-  if (store.currentStep === 1 && store.config.modelName === ' ') {
-    store.config.modelName = '';
-  }
-  if (store.currentStep === 2) store.initializeKeyNames();
-  if (store.currentStep === 4) store.initializeHidMapping();
+  if (store.currentStep === 1 && store.config.modelName === ' ') store.config.modelName = '';
+  if (store.currentStep === 2) store.initializeHidMapping(); // Инициализируем HID сразу после настройки рядов
   store.nextStep();
 };
 
@@ -147,7 +142,7 @@ onMounted(async () => {
   const code = urlParams.get('code');
   if (code) {
     window.history.replaceState({}, document.title, window.location.pathname);
-    store.currentStep = 6;
+    store.currentStep = 5;
     try {
       const response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/auth/github`, {
         method: 'POST',

@@ -34,7 +34,6 @@
         <div v-for="cIdx in rowKeys" :key="cIdx" class="p-2 bg-gray-900 border border-indigo-500/30 rounded-lg flex flex-col justify-between h-24 w-28 min-w-[112px]">
           <div class="flex justify-between items-center text-[9px] font-mono">
             <span class="text-indigo-400">#{{ getKeyIndex(rIdx, cIdx - 1) + 1 }}</span>
-            <span class="text-gray-500 truncate max-w-[50px]">{{ store.config.keyNames[getKeyIndex(rIdx, cIdx - 1)] }}</span>
           </div>
 
           <!-- Динамический селект, привязанный к выбранному слою hidLayers[activeLayer] -->

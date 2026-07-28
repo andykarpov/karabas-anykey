@@ -112,19 +112,32 @@ const processFile = (file) => {
   
   reader.onload = (e) => {
     try {
-      const json = JSON.parse(e.target.result);
-      
-      // Проверка структуры: файл должен содержать минимальный набор для RP2040
-      if (!json.modelName || !json.totalKeys || !json.matrixMap || !json.hidLayers) {
-        throw new Error("В файле отсутствуют обязательные поля (modelName, totalKeys, matrixMap или hidLayers).");
-      }
-      
-      parsedConfig.value = json;
+        const json = JSON.parse(e.target.result);
+        
+        if (!json.modelName || !json.totalKeys || !json.matrixMap || !json.hidLayers) {
+        throw new Error("В файле отсутствуют обязательные поля.");
+        }
+
+        // ЛЕЧЕБНЫЙ ХАК: Если в загружаемом файле секция topology оказалась пустой, 
+        // автоматически восстанавливаем её на лету перед прошивкой!
+        if (!json.topology || !json.topology.rowPins || json.topology.rowPins.length === 0) {
+        console.warn("⚠ [Валидатор]: В файле пустая топология. Пересчитываем пины...");
+        const setA = new Set();
+        const setB = new Set();
+        json.matrixMap.forEach(item => {
+            setA.add(item.pinA);
+            setB.add(item.pinB);
+        });
+        json.topology = {
+            rowPins: Array.from(setA).sort((a, b) => a - b),
+            colPins: Array.from(setB).sort((a, b) => a - b)
+        };
+        json.rowsCount = json.topology.rowPins.length;
+        }
+        
+        parsedConfig.value = json;
     } catch (err) {
-      alert(`Ошибка валидации JSON: ${err.message}`);
-      parsedConfig.value = null;
-      selectedFileName.value = '';
-      if (fileInput.value) fileInput.value.value = ''; // Сброс инпута
+        alert(`Ошибка: ${err.message}`);
     }
   };
   reader.readAsText(file);
@@ -157,7 +170,7 @@ const uploadDirectlyToController = async () => {
     alert("Конфигурация успешно прошита во внутреннюю Flash память (LittleFS) контроллера!");
     
     // Перебрасываем на финальный шаг (публикация/экспорт)
-    store.currentStep = 6;
+    store.currentStep = 5;
 
   } catch (err) {
     alert(`Ошибка работы с WebSerial: ${err.message}`);

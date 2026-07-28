@@ -5,14 +5,13 @@ export const useWizardStore = defineStore('wizard', () => {
 
   const currentStep = ref(1);
 
- // Справочник всех шагов приложения
+  // Справочник всех шагов приложения
   const stepsDictionary = [
     { id: 1, title: 'Параметры', desc: 'Основные параметры модели' },
     { id: 2, title: 'Матрица', desc: 'Конфигурация рядов клавиатуры' },
-    { id: 3, title: 'Имена', desc: 'Визуальный макет и именование клавиш' },
+    { id: 3, title: 'Маппинг', desc: 'Назначение USB HID кодов и слоев FN' },
     { id: 4, title: 'Опрос', desc: 'Интерактивный опрос шлейфа контроллера' },
-    { id: 5, title: 'Макросы', desc: 'Назначение USB HID кодов и слоев FN' },
-    { id: 6, title: 'Финал', desc: 'Анализ топологии и публикация сборки' }
+    { id: 5, title: 'Финиш', desc: 'Анализ топологии и публикация сборки' }
   ];
 
   // Геттер: возвращает объект текущего шага
@@ -28,7 +27,6 @@ export const useWizardStore = defineStore('wizard', () => {
     totalKeys: 0,
     rowsCount: 0,
     rowLayouts: [], // Number of keys per row: [num_keys_in_row_1, ...]
-    keyNames: [], // Array of key names [ "Esc", "1", "2", ... ]
     matrixMap: [], // GPIO poll result [ { keyIndex: 0, rowGpio: 4, colGpio: 5 }, ... ]
     hidLayers: {
       base: [], // Base mapping layer
@@ -39,7 +37,7 @@ export const useWizardStore = defineStore('wizard', () => {
   // GitHub auth status
   const githubUser = ref(null);
 
-  const nextStep = () => { if (currentStep.value < 6) currentStep.value++; };
+  const nextStep = () => { if (currentStep.value < 5) currentStep.value++; };
   const prevStep = () => { if (currentStep.value > 1) currentStep.value--; };
 
   const initializeHidMapping = () => {
@@ -63,18 +61,6 @@ export const useWizardStore = defineStore('wizard', () => {
     }
   };
 
-  // Step 3: key names init per row
-  const initializeKeyNames = () => {
-    const currentLength = config.value.keyNames.length;
-    if (currentLength < config.value.totalKeys) {
-      for (let i = currentLength; i < config.value.totalKeys; i++) {
-        config.value.keyNames.push(`K${i + 1}`);
-      }
-    } else if (currentLength > config.value.totalKeys) {
-      config.value.keyNames = config.value.keyNames.slice(0, config.value.totalKeys);
-    }
-  };
-
   // Sum of distributed keys per rows
   const allocatedKeysCount = computed(() => {
     return config.value.rowLayouts.reduce((sum, val) => sum + (val || 0), 0);
@@ -89,13 +75,11 @@ export const useWizardStore = defineStore('wizard', () => {
                config.value.rowLayouts.every(val => val > 0) && 
                allocatedKeysCount.value === config.value.totalKeys;
       case 3:
-        return config.value.keyNames.length === config.value.totalKeys && 
-               config.value.keyNames.every(name => name.trim() !== '');
-      case 4:
-        return config.value.matrixMap.length === config.value.totalKeys;
-      case 5:
         return config.value.hidLayers.base.length === config.value.totalKeys &&
                config.value.hidLayers.fn.length === config.value.totalKeys;
+      case 4:
+        return config.value.matrixMap.length === config.value.totalKeys;
+
       default:
         return true;
     }
@@ -120,7 +104,7 @@ export const useWizardStore = defineStore('wizard', () => {
       colPins: groupB,
       resolvedKeys: config.value.matrixMap.map(item => ({
         keyIndex: item.keyIndex,
-        keyName: config.value.keyNames[item.keyIndex],
+        keyName: config.value.hidLayers.base[item.keyIndex].replace('KEY_', ''), 
         physicalPinA: item.pinA,
         physicalPinB: item.pinB,
         baseHidCode: config.value.hidLayers.base[item.keyIndex],
@@ -141,7 +125,6 @@ export const useWizardStore = defineStore('wizard', () => {
     isStepValid,
     allocatedKeysCount,
     initializeRows,
-    initializeKeyNames,
     initializeHidMapping,
     autoDetectedMatrix
   };
