@@ -14,9 +14,35 @@
         </button>
       </div>
 
-      <div v-if="store.config.modelName && store.config.modelName !== ' '" class="flex items-center justify-between border-b border-gray-700 pb-4 overflow-x-auto gap-2">
-        <div v-for="step in 6" :key="step" :class="['px-4 py-2 rounded-lg font-semibold text-xs whitespace-nowrap', store.currentStep === step ? 'bg-indigo-600 text-white' : 'bg-gray-800 text-gray-400']">
-          Шаг {{ step }}
+      <!-- СТЕППЕР С НАЗВАНИЯМИ ШАГОВ -->
+      <div v-if="store.config.modelName && store.config.modelName !== ' '" class="space-y-4">
+        <!-- Линейка прогресса с короткими именами из Pinia -->
+        <div class="flex items-center justify-between border-b border-gray-800 pb-4 overflow-x-auto gap-2 md:gap-4">
+          <div 
+            v-for="step in store.stepsDictionary" 
+            :key="step.id" 
+            :class="[
+              'px-3 py-2 rounded-lg font-semibold text-xs whitespace-nowrap flex items-center gap-1.5 transition-all duration-200',
+              store.currentStep === step.id 
+                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-950/50 scale-[1.02]' 
+                : store.currentStep > step.id 
+                  ? 'bg-gray-800/40 text-emerald-400 border border-emerald-950/30' // Пройденные шаги подсветим зеленым
+                  : 'bg-gray-800 text-gray-500'
+            ]"
+          >
+            <!-- Если шаг пройден — рисуем галочку, иначе его номер -->
+            <BaseIcon v-if="store.currentStep > step.id" name="check" className="w-3.5 h-3.5" />
+            <span v-else class="opacity-60">{{ step.id }}.</span>
+            
+            <span>{{ step.title }}</span>
+          </div>
+        </div>
+
+        <!-- ДИНАМИЧЕСКИЙ СУБТИТР ТЕКУЩЕГО ЭТАПА -->
+        <div class="text-sm text-gray-400 flex items-center gap-2 font-medium">
+          <span class="text-indigo-400 font-mono text-xs px-1.5 py-0.5 bg-gray-800 rounded">Шаг {{ store.currentStep }}</span>
+          <span>—</span>
+          <span class="text-gray-200 animate-fade-in">{{ store.currentStepTitle }}</span>
         </div>
       </div>
     </header>
@@ -47,7 +73,6 @@
             </p>
           </div>
           
-          <!-- КРИТИЧЕСКИЙ МОМЕНТ: Вызов нашего компонента с явной кнопкой -->
           <QuickUploadPanel />
         </div>
 

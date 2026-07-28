@@ -1,6 +1,5 @@
 <template>
   <div class="space-y-6">
-    <h2 class="text-xl font-semibold text-indigo-300">Шаг 3: Именование клавиш в сетке</h2>
     
     <div class="overflow-x-auto p-4 bg-gray-950 rounded-xl border border-gray-800 space-y-4">
       <!-- Рендерим каждый ряд клавиатуры -->

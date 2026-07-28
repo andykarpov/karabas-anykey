@@ -2,7 +2,6 @@
   <div class="space-y-6">
     <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
       <div>
-        <h2 class="text-xl font-semibold text-indigo-300">Шаг 5: Назначение кодов и слоев FN</h2>
         <p class="text-sm text-gray-400 mt-1">
           Настройте базовые клавиши и их альтернативные действия при зажатой кнопке FN.
         </p>

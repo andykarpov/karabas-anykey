@@ -284,48 +284,47 @@ void resetAllPins() {
 // Функция динамического сканирования абсолютно всех возможных комбинаций пар
 void scanAllPairs() {
   for (int i = 0; i < TOTAL_PINS; i++) {
-    
-    // Активируем i-й пин
     pinMode(RIBBON_PINS[i], OUTPUT);
     digitalWrite(RIBBON_PINS[i], LOW);
     
-    // Настраиваем все остальные пины как входы с подтяжкой
     for (int j = 0; j < TOTAL_PINS; j++) {
-      if (i == j) continue;
-      pinMode(RIBBON_PINS[j], INPUT_PULLUP);
+      if (i != j) pinMode(RIBBON_PINS[j], INPUT_PULLUP);
     }
     
-    // Даем линиям стабилизироваться
     delayMicroseconds(30);
 
     for (int j = 0; j < TOTAL_PINS; j++) {
-      if (i == j) continue;
-
-      if (digitalRead(RIBBON_PINS[j]) == LOW) {
-        // Замыкание поймано!
-        Serial.print("PIN_A:");
-        Serial.print(i);
-        Serial.print(",PIN_B:");
-        Serial.println(j);
+      if (i != j && digitalRead(RIBBON_PINS[j]) == LOW) {
         
-        // ИСПРАВЛЕНИЕ: Перед тем как ждать отпускания, переводим сканирующий пин i 
-        // обратно в режим INPUT_PULLUP, чтобы он перестал принудительно выдавать LOW в шину!
+        // 1. Сразу переводим сканирующий пин i в режим входа с подтяжкой,
+        // чтобы убрать принудительный ноль из линии перед проверкой отпускания
         pinMode(RIBBON_PINS[i], INPUT_PULLUP);
-        
-        // Безопасный антидребезг: ждем, пока ОБА пина вернутся в HIGH (кнопка отпущена)
-        int timeout = 0;
-        while ((digitalRead(RIBBON_PINS[i]) == LOW || digitalRead(RIBBON_PINS[j]) == LOW) && timeout < 100) { 
-          delay(5); 
-          timeout++; // Защитный таймаут 500мс, чтобы плата не висла, если провод закорочен
+        delayMicroseconds(10); // стабилизация
+
+        // 2. ЖЕСТКОЕ ОЖИДАНИЕ ОТПУСКАНИЯ КНОПКИ
+        // Цикл крутится до тех пор, пока ХОТЯ БЫ ОДИН из пинов замкнут (равен LOW)
+        unsigned long startWait = millis();
+        while ((digitalRead(RIBBON_PINS[i]) == LOW || digitalRead(RIBBON_PINS[j]) == LOW)) {
+          delay(5);
+          
+          // Защитный таймаут 2 секунды (на случай если пины закорочены физически)
+          if (millis() - startWait > 2000) {
+            Serial.println("DEBUG_WARN: Key release timeout!");
+            break; 
+          }
         }
+
+        // 3. Только после того, как контакты РАЗОМКНУЛИСЬ, отправляем отчет во Vue
+        Serial.print("PIN_A:"); Serial.print(i);
+        Serial.print(",PIN_B:"); Serial.println(j);
         
-        // Полностью очищаем все пины в Hi-Z состояние
+        // 4. Дополнительный аппаратный дебаунс (пауза 50мс против дребезга при отпускании)
+        delay(50);
+        
         resetAllPins();
-        return;
+        return; 
       }
     }
-    
-    // Возвращаем пин i в нейтральное состояние перед переходом к следующему i
     pinMode(RIBBON_PINS[i], INPUT);
   }
 }

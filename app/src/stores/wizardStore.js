@@ -5,6 +5,24 @@ export const useWizardStore = defineStore('wizard', () => {
 
   const currentStep = ref(1);
 
+ // Справочник всех шагов приложения
+  const stepsDictionary = [
+    { id: 1, title: 'Параметры', desc: 'Основные параметры модели' },
+    { id: 2, title: 'Матрица', desc: 'Конфигурация рядов клавиатуры' },
+    { id: 3, title: 'Имена', desc: 'Визуальный макет и именование клавиш' },
+    { id: 4, title: 'Опрос', desc: 'Интерактивный опрос шлейфа контроллера' },
+    { id: 5, title: 'Макросы', desc: 'Назначение USB HID кодов и слоев FN' },
+    { id: 6, title: 'Финал', desc: 'Анализ топологии и публикация сборки' }
+  ];
+
+  // Геттер: возвращает объект текущего шага
+  const currentStepData = computed(() => {
+    return stepsDictionary.find(s => s.id === currentStep.value) || stepsDictionary[0];
+  });
+
+  // Геттер: возвращает только текстовое название текущего шага
+  const currentStepTitle = computed(() => currentStepData.value.desc);
+
   const config = ref({
     modelName: '',
     totalKeys: 0,
@@ -113,6 +131,9 @@ export const useWizardStore = defineStore('wizard', () => {
 
   return {
     currentStep,
+    stepsDictionary,
+    currentStepData,
+    currentStepTitle,
     config,
     githubUser,
     nextStep,

@@ -1,6 +1,5 @@
 <template>
   <div class="space-y-6">
-    <h2 class="text-xl font-semibold text-indigo-300">Шаг 5: Анализ матрицы и Публикация</h2>
 
     <!-- Результат автоматического выявления структуры рядов и колонок -->
     <div v-if="store.autoDetectedMatrix" class="p-4 bg-gray-900 rounded-lg space-y-2 border border-gray-700 text-sm font-mono">

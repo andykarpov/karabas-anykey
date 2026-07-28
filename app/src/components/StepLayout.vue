@@ -1,6 +1,5 @@
 <template>
   <div class="space-y-6">
-    <h2 class="text-xl font-semibold text-indigo-300">Шаг 2: Конфигурация рядов</h2>
     <div class="flex flex-col space-y-2">
       <label class="text-sm font-medium text-gray-300">Количество рядов клавиатуры</label>
       <input v-model.number="store.config.rowsCount" type="number" min="1" @input="store.initializeRows" class="p-3 bg-gray-900 border border-gray-700 rounded-lg focus:outline-none focus:border-indigo-500 text-white w-full md:w-1/3" />

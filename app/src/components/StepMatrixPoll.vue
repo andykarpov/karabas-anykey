@@ -1,27 +1,53 @@
 <template>
   <div class="space-y-6">
-    <h2 class="text-xl font-semibold text-indigo-300">Шаг 4: Опрос шлейфа (26 пинов)</h2>
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div>
+        <p class="text-sm text-gray-400 mt-1">
+          Последовательно нажимайте клавиши на клавиатуре, чтобы контроллер определил их физические контакты.
+        </p>
+      </div>
+
+      <!-- КНОПКА ОТКАТА (Шаг назад / Удалить последнее нажатие) -->
+      <button 
+        v-if="isConnected && pollingIndex > 0"
+        @click="stepBack"
+        class="px-4 py-2 bg-amber-900/40 hover:bg-amber-900/60 border border-amber-500/40 text-amber-300 rounded-lg text-xs font-semibold flex items-center gap-1.5 self-start transition-all cursor-pointer shadow-md"
+      >
+        <BaseIcon name="arrow-left" className="w-3.5 h-3.5" />
+        <span>Удалить последнее нажатие</span>
+      </button>
+    </div>
+    
     <div v-if="!isConnected" class="flex flex-col items-center justify-center p-12 border border-dashed border-gray-600 rounded-lg">
-      <p class="mb-4 text-gray-400 text-sm">Подключите RP2040 по USB и активируйте WebSerial.</p>
-      <button @click="connectDevice" class="px-6 py-3 bg-emerald-600 text-white font-bold rounded-lg hover:bg-emerald-500 transition-colors">
+      <p class="mb-4 text-gray-400 text-sm">Подключите плату на RP2040 через USB и нажмите кнопку ниже для сопряжения по WebSerial.</p>
+      <button @click="connectDevice" class="px-6 py-3 bg-emerald-600 text-white font-bold rounded-lg hover:bg-emerald-500 transition-colors cursor-pointer">
         Подключить контроллер
       </button>
     </div>
+
     <div v-else class="space-y-4">
-      <div class="p-4 bg-indigo-950/50 border border-indigo-500/30 rounded-lg text-center">
-        <p class="text-xs uppercase text-indigo-400 font-semibold tracking-wider">Нажмите физическую клавишу:</p>
+      <div class="p-5 bg-indigo-950/40 border border-indigo-500/30 rounded-lg text-center relative overflow-hidden">
+        <!-- Полоса искусственной задержки для визуального контроля -->
+        <div v-if="isDelaying" class="absolute bottom-0 left-0 h-1 bg-indigo-500 animate-pulse w-full"></div>
+
+        <p class="text-xs uppercase tracking-wider text-indigo-400 font-semibold">Нажмите клавишу:</p>
         <h3 class="text-4xl font-extrabold text-white my-2">{{ currentTargetKeyName }}</h3>
-        <p class="text-xs text-gray-400">Опрошено: {{ pollingIndex }} из {{ store.config.totalKeys }}</p>
+        <p class="text-xs text-gray-400">Прогресс: {{ pollingIndex }} из {{ store.config.totalKeys }}</p>
       </div>
+
+      <!-- Лог сопоставления -->
       <div class="bg-gray-900 p-4 rounded-lg max-h-48 overflow-y-auto font-mono text-xs space-y-1">
-        <div v-for="(log, idx) in store.config.matrixMap" :key="idx" class="text-emerald-400">
-          ✓ {{ store.config.keyNames[log.keyIndex] }} → Контакты шлейфа: [{{ log.pinA }}] и [{{ log.pinB }}]
+        <div v-for="(log, idx) in store.config.matrixMap" :key="idx" class="text-emerald-400 flex items-center justify-between">
+          <span>✓ {{ store.config.keyNames[log.keyIndex] }} → Контакты шлейфа: [{{ log.pinA }}] и [{{ log.pinB }}]</span>
+          <span class="text-[10px] text-gray-600">#{{ idx + 1 }}</span>
         </div>
-        <div v-if="isListening" class="text-amber-400 animate-pulse">Ожидание замыкания контактов на плате...</div>
+        <div v-if="isListening && !isDelaying" class="text-amber-400 animate-pulse">Ожидание замыкания контактов...</div>
+        <div v-if="isDelaying" class="text-indigo-400 italic">Пауза... Перенесите палец на следующую клавишу</div>
       </div>
     </div>
   </div>
 </template>
+
 <script setup>
 import { ref, computed, onUnmounted } from 'vue';
 import { useWizardStore } from '../stores/wizardStore';
@@ -29,61 +55,66 @@ import { WebSerialService } from '../services/webSerial';
 
 const store = useWizardStore();
 const serial = new WebSerialService();
+
 const isConnected = ref(false);
 const isListening = ref(false);
+const isDelaying = ref(false); // Флаг активного таймера-паузы
 const pollingIndex = ref(0);
+
+const lastRegisteredPair = ref({ pinA: null, pinB: null });
+let activeTimeoutId = null; // Для управления отменой таймеров
 
 const currentTargetKeyName = computed(() => store.config.keyNames[pollingIndex.value] || 'Опрос завершен');
 
 const connectDevice = async () => {
-  console.log('🔌 [WebSerial]: Попытка запроса порта у пользователя...');
+  console.log('🔌 [WebSerial]: Попытка запроса порта...');
   if (await serial.connect()) {
-    console.log('✅ [WebSerial]: Порт успешно открыт на скорости 115200.');
+    console.log('✅ [WebSerial]: Порт открыт.');
     isConnected.value = true;
     store.config.matrixMap = [];
+    pollingIndex.value = 0;
+    lastRegisteredPair.value = { pinA: null, pinB: null };
     
-    console.log('📤 [WebSerial] -> RP2040: Отправка команды START_CONFIG');
     await serial.sendCommand('START_CONFIG');
-    
     startPollCycle();
-  } else {
-    console.error('❌ [WebSerial]: Не удалось подключиться к устройству.');
   }
 };
 
 const startPollCycle = async () => {
   if (pollingIndex.value >= store.config.totalKeys) {
-    console.log('🏁 [Wizard]: Опрос всех клавиш успешно завершен.');
+    console.log('🏁 [Wizard]: Опрос успешно завершен.');
     isListening.value = false;
-    
-    console.log('📤 [WebSerial] -> RP2040: Отправка команды END_CONFIG');
     await serial.sendCommand('END_CONFIG');
-    
     store.nextStep();
     return;
   }
 
   isListening.value = true;
+  isDelaying.value = false;
   try {
     const cmd = `POLL_KEY_${pollingIndex.value}`;
-    console.log(`📤 [WebSerial] -> RP2040: Запрос опроса клавиши #${pollingIndex.value} (${store.config.keyNames[pollingIndex.value]}). Команда: "${cmd}"`);
+    console.log(`📤 [WebSerial] -> Запрос опроса клавиши #${pollingIndex.value}`);
     
     await serial.sendCommand(cmd);
-    
-    console.log(`⏳ [WebSerial]: Ожидание ответа от RP2040 для клавиши #${pollingIndex.value}...`);
     const response = await serial.readResponse();
     
-    console.log(`📥 [WebSerial] <- RP2040: Получена сырая строка: "${response}"`);
-
     if (response) {
-      // Проверяем паттерн PIN_A:X,PIN_B:Y
       const match = response.match(/PIN_A:(\d+),PIN_B:(\d+)/);
       
       if (match) {
         const pinA = parseInt(match[1]);
         const pinB = parseInt(match[2]);
-        console.log(`🎯 [Parser]: Строка успешно распознана! Найдено замыкание: Пины шлейфа [${pinA}] и [${pinB}]`);
 
+        // Защита от удержания пальца
+        if (pinA === lastRegisteredPair.value.pinA && pinB === lastRegisteredPair.value.pinB) {
+          console.warn(`🛑 [Защита]: Дубликат пинов [${pinA}, ${pinB}]. Повтор замера текущей кнопки.`);
+          activeTimeoutId = setTimeout(() => startPollCycle(), 100);
+          return;
+        }
+
+        lastRegisteredPair.value = { pinA, pinB };
+        console.log(`🎯 [Parser]: Успешно для #${pollingIndex.value}! Пины [${pinA}] и [${pinB}]`);
+        
         store.config.matrixMap.push({
           keyIndex: pollingIndex.value,
           pinA: pinA,
@@ -91,31 +122,59 @@ const startPollCycle = async () => {
         });
 
         pollingIndex.value++;
-        // Рекурсивно запускаем опрос следующей кнопки
-        startPollCycle();
+        isDelaying.value = true;
+
+        // Пауза 400мс на перенос пальца
+        activeTimeoutId = setTimeout(() => {
+          startPollCycle();
+        }, 400);
+
       } else {
-        console.warn(`⚠ [Parser]: Строка "${response}" не соответствует ожидаемому формату /PIN_A:(\\d+),PIN_B:(\\d+)/. Опрос текущей клавиши перезапущен.`);
-        startPollCycle(); // Перезапуск ожидания для этой же кнопки, если пришел мусор
+        startPollCycle();
       }
-    } else {
-      console.warn('⚠ [WebSerial]: Получен пустой ответ или поток чтения закрылся.');
     }
   } catch (err) {
-    console.error('❌ [WebSerial Error]: Критическая ошибка во время цикла опроса:', err);
+    console.error('❌ Error:', err);
     isListening.value = false;
   }
 };
 
+// =========================================================================
+// НОВАЯ ФУНКЦИЯ: ШАГ НАЗАД / УДАЛЕНИЕ ПОСЛЕДНЕГО НАЖАТИЯ
+// =========================================================================
+const stepBack = async () => {
+  if (pollingIndex.value <= 0) return;
+
+  console.log('⏪ [Wizard]: Запрос отката на одну клавишу назад.');
+
+  // Очищаем текущие активные таймеры, чтобы предотвратить фоновый запуск старых итераций
+  if (activeTimeoutId) {
+    clearTimeout(activeTimeoutId);
+    activeTimeoutId = null;
+  }
+
+  // 1. Удаляем последнюю запись из массива карты матрицы в Pinia
+  store.config.matrixMap.pop();
+
+  // 2. Уменьшаем индекс текущей опрашиваемой клавиши
+  pollingIndex.value--;
+
+  // 3. Сбрасываем фильтр дубликатов, чтобы можно было переопросить ту же кнопку той же парой пинов
+  lastRegisteredPair.value = { pinA: null, pinB: null };
+
+  console.log(`🔄 [Wizard]: Индекс успешно отмотан назад. Перезапуск опроса для клавиши #${pollingIndex.value} (${store.config.keyNames[pollingIndex.value]})`);
+  
+  // 4. Перезапускаем цикл опроса для предыдущего (нового уменьшенного) индекса
+  startPollCycle();
+};
+
 onUnmounted(async () => {
+  if (activeTimeoutId) clearTimeout(activeTimeoutId);
   try {
     if (isConnected.value) {
-      console.log('🧼 [Wizard]: Компонент размонтирован. Отправка END_CONFIG для восстановления рабочего режима RP2040.');
       await serial.sendCommand('END_CONFIG');
     }
-  } catch (e) {
-    console.error('Ошибка при закрытии сессии:', e);
-  }
+  } catch (e) {}
   serial.disconnect();
-  console.log('🔌 [WebSerial]: Соединение закрыто.');
 });
 </script>
