@@ -4,7 +4,7 @@
 
     <!-- Результат автоматического выявления -->
     <div v-if="store.autoDetectedMatrix" class="p-4 bg-gray-900 rounded-lg space-y-2 border border-gray-700 text-sm font-mono">
-      <h4 class="text-indigo-400 font-bold">BaseIcon📊 Анализ шлейфа завершен:</h4>
+      <h4 class="text-indigo-400 font-bold">📊 Анализ шлейфа завершен:</h4>
       <p>Выявлено рядов: {{ store.autoDetectedMatrix.rowsDetectedCount }} (Пины: {{ store.autoDetectedMatrix.rowPins.join(', ') }})</p>
       <p>Выявлено колонок: {{ store.autoDetectedMatrix.colsDetectedCount }} (Пины: {{ store.autoDetectedMatrix.colPins.join(', ') }})</p>
     </div>

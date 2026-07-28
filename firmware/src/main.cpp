@@ -14,6 +14,7 @@
 #include <ArduinoJson.h>
 #include <LittleFS.h>
 #include "Adafruit_TinyUSB.h"
+#include "html_data.h"
 
 int* rowPins = nullptr;
 int* colPins = nullptr;
@@ -39,19 +40,25 @@ bool ledState = false;
 unsigned long lastCommandTime = 0;
 unsigned long lastDebugPrint = 0;
 
-//Adafruit_USBD_HID usb_hid;
 Adafruit_USBD_HID usb_hid(desc_hid_report, sizeof(desc_hid_report), HID_ITF_PROTOCOL_KEYBOARD, 2, false);
+
+Adafruit_USBD_MSC usb_msc;
+bool diskReady = false;
+
+int32_t msc_read_cb (uint32_t lba, void* buffer, uint32_t bufsize);
+int32_t msc_write_cb(uint32_t lba, uint8_t* buffer, uint32_t bufsize);
+void    msc_flush_cb(void);
+bool msc_start_stop_cb_sd(uint8_t power_condition, bool start, bool load_eject);
 
 void updateLedIndicator() {
   unsigned long currentMillis = millis();
   
   switch (currentLedMode) {
     case LED_WORKING:
-      digitalWrite(PIN_LED1, HIGH); // Постоянно горит — всё ок
+      digitalWrite(PIN_LED1, HIGH);
       break;
       
     case LED_CONFIG_MODE:
-      // Редкое мигание: 500мс горит, 500мс не горит
       if (currentMillis - lastLedToggle >= 500) {
         lastLedToggle = currentMillis;
         ledState = !ledState;
@@ -60,7 +67,6 @@ void updateLedIndicator() {
       break;
       
     case LED_NO_CONFIG:
-      // Частое аварийное мигание: 100мс горит, 100мс не горит
       if (currentMillis - lastLedToggle >= 100) {
         lastLedToggle = currentMillis;
         ledState = !ledState;
@@ -77,18 +83,18 @@ void updateLedIndicator() {
 uint8_t getHidCodeFromString(const char* str, bool& isModifier) {
 
   isModifier = true;
-  if (strcmp(str, "LCTRL") == 0)   return KEYBOARD_MODIFIER_LEFTCTRL;   // Маска бита 0
-  if (strcmp(str, "LSHIFT") == 0)  return KEYBOARD_MODIFIER_LEFTSHIFT;  // Маска бита 1
-  if (strcmp(str, "LALT") == 0)    return KEYBOARD_MODIFIER_LEFTALT;    // Маска бита 2
-  if (strcmp(str, "LGUI") == 0)    return KEYBOARD_MODIFIER_LEFTGUI;    // Маска бита 3 (Win/Cmd)
-  if (strcmp(str, "RCTRL") == 0)   return KEYBOARD_MODIFIER_RIGHTCTRL;  // Маска бита 4
-  if (strcmp(str, "RSHIFT") == 0)  return KEYBOARD_MODIFIER_RIGHTSHIFT; // Маска бита 5
-  if (strcmp(str, "RALT") == 0)    return KEYBOARD_MODIFIER_RIGHTALT;   // Маска бита 6
-  if (strcmp(str, "RGUI") == 0)    return KEYBOARD_MODIFIER_RIGHTGUI;   // Маска бита 7
+  if (strcmp(str, "LCTRL") == 0)   return KEYBOARD_MODIFIER_LEFTCTRL;
+  if (strcmp(str, "LSHIFT") == 0)  return KEYBOARD_MODIFIER_LEFTSHIFT;
+  if (strcmp(str, "LALT") == 0)    return KEYBOARD_MODIFIER_LEFTALT;
+  if (strcmp(str, "LGUI") == 0)    return KEYBOARD_MODIFIER_LEFTGUI;
+  if (strcmp(str, "RCTRL") == 0)   return KEYBOARD_MODIFIER_RIGHTCTRL;
+  if (strcmp(str, "RSHIFT") == 0)  return KEYBOARD_MODIFIER_RIGHTSHIFT;
+  if (strcmp(str, "RALT") == 0)    return KEYBOARD_MODIFIER_RIGHTALT;
+  if (strcmp(str, "RGUI") == 0)    return KEYBOARD_MODIFIER_RIGHTGUI;
 
   isModifier = false;
   if (strcmp(str, "NONE") == 0) return HID_KEY_NONE;
-  if (strcmp(str, "FN") == 0)   return HID_KEY_FN; // special custom key for FN layout
+  if (strcmp(str, "FN") == 0)   return HID_KEY_FN;
   
   if (strcmp(str, "A") == 0) return HID_KEY_A;
   if (strcmp(str, "B") == 0) return HID_KEY_B;
@@ -183,43 +189,31 @@ uint8_t getHidCodeFromString(const char* str, bool& isModifier) {
   return HID_KEY_NONE;
 }
 
-// Функция применения конфигурации из JSON-строки
 void applyConfiguration(const String& jsonString) {
-  JsonDocument doc; // Синтаксис ArduinoJson v7 (динамическое ОЗУ)
+  JsonDocument doc;
   DeserializationError error = deserializeJson(doc, jsonString);
   
   if (error) {
-    Serial.print("❌ deserializeJson error: ");
+    Serial.print("ERROR: DeserializeJson error: ");
     Serial.println(error.f_str());
     currentLedMode = LED_NO_CONFIG;
     return;
   }
 
-  // ОТЛАДКА СТРУКТУРЫ v7: Проверяем физическое наличие ключей в прилетевшем JSON
-  if (!doc.containsKey("totalKeys")) Serial.println("⚠ WARNING: 'totalKeys' missing in JSON!");
-  if (!doc.containsKey("topology"))  Serial.println("⚠ WARNING: 'topology' missing in JSON!");
+  totalConfiguredKeys = doc["totalKeys"] | 0;
   
-  totalConfiguredKeys = doc["totalKeys"] | 0; // Защита fallback (| 0)
-  
-  // Безопасное извлечение массивов в v7 через as<JsonArray>()
   JsonArray rPins = doc["topology"]["rowPins"].as<JsonArray>();
   JsonArray cPins = doc["topology"]["colPins"].as<JsonArray>();
   
   rowsCount = rPins.size();
   colsCount = cPins.size();
 
-  // Логируем в Serial то, что удалось вытащить из JSON
-  Serial.print("🔍 Configured Keys read: "); Serial.println(totalConfiguredKeys);
-  Serial.print("🔍 Topology Rows parsed: "); Serial.println(rowsCount);
-  Serial.print("🔍 Topology Cols parsed: "); Serial.println(colsCount);
-
   if (totalConfiguredKeys == 0 || rowsCount == 0) {
-    Serial.println("🛑 Critial error: totalKeys or rowsCount is ZERO. Aborting setup.");
+    Serial.println("ERROR: totalKeys or rowsCount is ZERO. Aborting setup.");
     currentLedMode = LED_NO_CONFIG;
-    return; // Вот тут код раньше молча вылетал в loop()
+    return;
   }
 
-  // Очистка и перевыделение памяти под топологию
   if (rowPins != nullptr) delete[] rowPins;
   if (colPins != nullptr) delete[] colPins;
   rowPins = new int[rowsCount];
@@ -228,7 +222,6 @@ void applyConfiguration(const String& jsonString) {
   for(int i = 0; i < rowsCount; i++) rowPins[i] = rPins[i];
   for(int i = 0; i < colsCount; i++) colPins[i] = cPins[i];
 
-  // Перевыделение памяти под ключи
   if (keys != nullptr) delete[] keys;
   keys = new KeyConfig[totalConfiguredKeys];
 
@@ -246,7 +239,7 @@ void applyConfiguration(const String& jsonString) {
     for(int c = 0; c < colsCount; c++) { if(colPins[c] == pinB) { keys[i].colIdx = c; break; } }
 
     bool isMod = false;
-    // Безопасное чтение строк в v7 через as<const char*>()
+
     keys[i].baseCode = getHidCodeFromString(baseLayer[i].as<const char*>(), isMod);
     keys[i].isBaseModifier = isMod;
     
@@ -255,10 +248,8 @@ void applyConfiguration(const String& jsonString) {
   }
   
   currentLedMode = LED_WORKING;
-  Serial.println("🚀 SUCCESS: Matrix scanner activated, keyboard operational!");
 }
 
-// Загрузка конфигурации из файла во Flash-памяти
 void loadConfigFromFile() {
   if (!LittleFS.exists("/config.json")) {
     Serial.println("Config file not found. Waiting for wizard setup...");
@@ -276,24 +267,16 @@ void loadConfigFromFile() {
   String jsonString = configFile.readString();
   configFile.close();
 
-  Serial.println("--- [RAW FLASH LITTLEFS CONTENT] ---");
-  Serial.print("File size on disk: "); Serial.print(jsonString.length()); Serial.println(" bytes.");
-  Serial.println("Content:");
-  Serial.println(jsonString); // Позволит увидеть, не обрезана ли строка на полуслове
-  Serial.println("------------------------------------");
-
   Serial.println("Config loaded from Flash memory successfully.");
   applyConfiguration(jsonString);
 
-  // Если конфигурация успешно применилась в RAM и содержит кнопки
   if (totalConfiguredKeys > 0) {
-    currentLedMode = LED_WORKING; // Переключаем LED в режим постоянного свечения
+    currentLedMode = LED_WORKING;
   } else {
     currentLedMode = LED_NO_CONFIG;
   }
 }
 
-// Запись новой конфигурации в файл во Flash-памяти
 void saveConfigToFile(const String& jsonString) {
   File configFile = LittleFS.open("/config.json", "w");
   if (!configFile) {
@@ -315,7 +298,6 @@ void resetAllPins() {
   }
 }
 
-// Функция динамического сканирования абсолютно всех возможных комбинаций пар
 void scanAllPairs() {
   for (int i = 0; i < TOTAL_PINS; i++) {
     pinMode(RIBBON_PINS[i], OUTPUT);
@@ -330,31 +312,22 @@ void scanAllPairs() {
     for (int j = 0; j < TOTAL_PINS; j++) {
       if (i != j && digitalRead(RIBBON_PINS[j]) == LOW) {
         
-        // 1. Сразу переводим сканирующий пин i в режим входа с подтяжкой,
-        // чтобы убрать принудительный ноль из линии перед проверкой отпускания
         pinMode(RIBBON_PINS[i], INPUT_PULLUP);
-        delayMicroseconds(10); // стабилизация
+        delayMicroseconds(10);
 
-        // 2. ЖЕСТКОЕ ОЖИДАНИЕ ОТПУСКАНИЯ КНОПКИ
-        // Цикл крутится до тех пор, пока ХОТЯ БЫ ОДИН из пинов замкнут (равен LOW)
         unsigned long startWait = millis();
         while ((digitalRead(RIBBON_PINS[i]) == LOW || digitalRead(RIBBON_PINS[j]) == LOW)) {
           delay(5);
-          
-          // Защитный таймаут 2 секунды (на случай если пины закорочены физически)
           if (millis() - startWait > 2000) {
             Serial.println("DEBUG_WARN: Key release timeout!");
             break; 
           }
         }
 
-        // 3. Только после того, как контакты РАЗОМКНУЛИСЬ, отправляем отчет во Vue
         Serial.print("PIN_A:"); Serial.print(i);
         Serial.print(",PIN_B:"); Serial.println(j);
         
-        // 4. Дополнительный аппаратный дебаунс (пауза 50мс против дребезга при отпускании)
         delay(50);
-        
         resetAllPins();
         return; 
       }
@@ -372,7 +345,6 @@ void processCommand() {
       isPollingMode = true;
       currentLedMode = LED_CONFIG_MODE;
       
-      // Полностью блокируем HID-репорты клавиатуры, обнуляя и очищая рабочую матрицу
       totalConfiguredKeys = 0;
       rowsCount = 0;
       colsCount = 0;
@@ -380,21 +352,17 @@ void processCommand() {
       if (rowPins != nullptr) { delete[] rowPins; rowPins = nullptr; }
       if (colPins != nullptr) { delete[] colPins; colPins = nullptr; }
       
-      resetAllPins(); // Переводим все 26 пинов шлейфа в безопасный INPUT (Hi-Z)
+      resetAllPins();
       Serial.println("READY: Configuration mode started. RAM cleared.");
     }
     else if (command.indexOf("POLL_KEY_") >= 0) {
       isPollingMode = true;
-      // Очищаем входной буфер UART от возможных застрявших дубликатов команд
       while(Serial.available() > 0) { Serial.read(); } 
-      // Флаг подтверждения, сканирование выполнится в этом же цикле чуть ниже
-      // Саму команду парсить не обязательно, плата просто ждет любое физическое замыкание
     }
     else if (command == "END_CONFIG") {
       isPollingMode = false;
       resetAllPins();
       Serial.println("READY: Configuration mode ended.");
-      // Пытаемся восстановить прошлую рабочую конфигурацию из Flash-памяти LittleFS
       loadConfigFromFile();
     }
     else if (command.startsWith("WRITE_CONFIG:")) {
@@ -402,55 +370,48 @@ void processCommand() {
       saveConfigToFile(jsonPayload);
       applyConfiguration(jsonPayload);
       if (totalConfiguredKeys > 0) {
-        currentLedMode = LED_WORKING; // Загрузка завершена удачно — диод горит постоянно
+        currentLedMode = LED_WORKING;
       }
     }
   }
 }
 
 void scanMatrix() {
-  // Переводим все столбцы в режим ожидания (INPUT_PULLUP)
   for (int c = 0; c < colsCount; c++) {
     pinMode(colPins[c], INPUT_PULLUP);
   }
 
-  // Поочередно активируем строки и считываем столбцы
   for (int r = 0; r < rowsCount; r++) {
     pinMode(rowPins[r], OUTPUT);
-    digitalWrite(rowPins[r], LOW); // Подаем логический ноль на текущую строку
-    delayMicroseconds(40); // Время на стабилизацию уровня емкости затворов
+    digitalWrite(rowPins[r], LOW);
+    delayMicroseconds(40);
 
     for (int c = 0; c < colsCount; c++) {
-      // Если на столбце считали LOW, значит на пересечении строки r и столбца c есть контакт
       matrixState[r][c] = (digitalRead(colPins[c]) == LOW) ? 1 : 0;
     }
 
-    // Возвращаем строку в нейтральное состояние Z
     pinMode(rowPins[r], INPUT_PULLUP);
     delayMicroseconds(40);
   }
 }
 
 void processMatrix() {
-  // сбрасываем модификаторы и массив hid-кодов репорта
   activeCount = 0;
   memset(activeReportCodes, 0, sizeof(activeReportCodes));
   activeModifiers = 0;
 
-  // Извлекаем состояние слоя FN из буфера matrixState
   isFnPressed = false;
   for (int i = 0; i < totalConfiguredKeys; i++) {
     if (keys[i].baseCode == HID_KEY_FN) { // Ищем кнопку макроса FN
       if (matrixState[keys[i].rowIdx][keys[i].colIdx] == 1) {
         isFnPressed = true;
-        break; // FN зажат, дальнейший перебор не нужен
+        break;
       }
     }
   }
 
-  // формируем activeModifiers, activeReportCodes из буфера matrixState
   for (int i = 0; i < totalConfiguredKeys; i++) {
-    if (keys[i].baseCode == HID_KEY_FN) continue; // Пропускаем сам макрос FN
+    if (keys[i].baseCode == HID_KEY_FN) continue;
 
     if (matrixState[keys[i].rowIdx][keys[i].colIdx] == 1) {
       uint8_t targetCode = isFnPressed ? keys[i].fnCode : keys[i].baseCode;
@@ -486,8 +447,15 @@ void setup()
 
   Serial.begin(115200);
   usb_hid.begin();
+  usb_msc.setID("Karabas", "Anykey Disk", "1.0");
+  usb_msc.setCapacity(DISK_SECTOR_COUNT, DISK_SECTOR_SIZE);
+  usb_msc.setReadWriteCallback(msc_read_cb, msc_write_cb, msc_flush_cb);
+  usb_msc.setStartStopCallback(0, msc_start_stop_cb_sd);
+  usb_msc.setUnitReady(0, true);
+  usb_msc.begin();
+  diskReady = true;
 
-  // If already enumerated, additional class driverr begin() e.g msc, hid, midi won't take effect until re-enumeration
+  // re-enumeration
   if (TinyUSBDevice.mounted()) {
     TinyUSBDevice.detach();
     delay(10);
@@ -500,27 +468,21 @@ void setup()
     LittleFS.begin();
   }
 
-  // ПРОВЕРКА ХАРДВЕРНОЙ КНОПКИ CFG ПРИ СТАРТЕ ПЛАТЫ
   if (digitalRead(PIN_BTN1) == LOW) {
-    // Пользователь зажал PIN_BTN1 во время подачи питания / ребута
     Serial.println("FACTORY RESET: PIN_BTN1 detected LOW at startup.");
     
-    // Показываем визуально, что сброс начался (быстрое мерцание в течение 1 сек)
     for(int i=0; i<10; i++) {
       digitalWrite(PIN_LED1, HIGH); delay(50);
       digitalWrite(PIN_LED1, LOW);  delay(50);
     }
     
-    // Удаляем файл конфигурации, если он существовал
     if (LittleFS.exists("/config.json")) {
       LittleFS.remove("/config.json");
       Serial.println("SUCCESS: Configuration deleted from LittleFS.");
     }
     
-    // Оставляем плату в дефолтном состоянии без загрузки
     currentLedMode = LED_NO_CONFIG;
   } else {
-    // Обычный старт: загружаем конфиг из LittleFS
     loadConfigFromFile();
   }
 
@@ -536,7 +498,6 @@ void loop()
   updateLedIndicator();
 
   #ifdef TINYUSB_NEED_POLLING_TASK
-  // Manual call tud_task since it isn't called by Core's background
   TinyUSBDevice.task();
   #endif
 
@@ -563,12 +524,9 @@ void loop()
   if (modifiersChanged || keysChanged) {
 
     if (TinyUSBDevice.suspended()) {
-      // Wake up host if we are in suspend mode
-      // and REMOTE_WAKEUP feature is enabled by host
       TinyUSBDevice.remoteWakeup();
     }
 
-    // skip if hid is not ready e.g still transferring previous report
     if (!usb_hid.ready()) return;
 
     prevModifiers = activeModifiers;
@@ -584,4 +542,103 @@ void loop()
 void loop1()
 {
   // nothing yet
+}
+
+int32_t msc_read_cb(uint32_t lba, void* buffer, uint32_t bufsize) {
+  uint8_t* buf = (uint8_t*) buffer;
+  memset(buf, 0, bufsize); // По умолчанию заполняем сектор нулями
+
+  // Сектор 0: Boot Record (Инструкции для ОС, что это файловая система FAT12)
+  if (lba == 0) {
+    buf[0] = 0xEB; buf[1] = 0x3C; buf[2] = 0x90; // Jump instruction
+    memcpy(&buf[3], "MSDOS5.0", 8);              // OEM Name
+    buf[11] = 0x00; buf[12] = 0x02;              // Bytes per sector (512)
+    buf[13] = 0x01;                              // Sectors per cluster (1)
+    buf[14] = 0x01; buf[15] = 0x00;              // Reserved sectors (1)
+    buf[16] = 0x01;                              // Number of FATs (1)
+    buf[17] = 0x10; buf[18] = 0x00;              // Max root directory entries (16)
+    buf[19] = (uint8_t)(DISK_SECTOR_COUNT);      // Total sectors (low)
+    buf[20] = (uint8_t)(DISK_SECTOR_COUNT >> 8); // Total sectors (high)
+    buf[21] = 0xF8;                              // Media descriptor (Fixed disk)
+    buf[22] = 0x01; buf[23] = 0x00;              // Sectors per FAT (1)
+    buf[510] = 0x55; buf[511] = 0xAA;            // Boot signature
+  }
+  
+  // Сектор 1: Таблица размещения файлов (FAT12 Table)
+  else if (lba == 1) {
+    buf[0] = 0xF8; buf[1] = 0xFF; buf[2] = 0xFF; // Фиксированные маркеры FAT12
+    
+    // Вычисляем, сколько кластеров занимает наш HTML-файл
+    uint32_t file_clusters = (HTML_DATA_LEN + DISK_SECTOR_SIZE - 1) / DISK_SECTOR_SIZE;
+    
+    // Создаем цепочку указателей FAT12
+    for (uint32_t i = 0; i < file_clusters; i++) {
+      uint32_t current_cluster = i + 2;
+      uint32_t next_cluster = (i == file_clusters - 1) ? 0xFFF : (current_cluster + 1); // 0xFFF - конец файла
+      
+      // Специфическая побитовая упаковка 12-битных адресов FAT12
+      if (current_cluster % 2 == 0) {
+        buf[ (current_cluster * 3) / 2 ]     = (uint8_t)(next_cluster & 0xFF);
+        buf[ ((current_cluster * 3) / 2) + 1 ] |= (uint8_t)((next_cluster >> 8) & 0x0F);
+      } else {
+        buf[ ((current_cluster * 3) / 2) ]   |= (uint8_t)((next_cluster << 4) & 0xF0);
+        buf[ ((current_cluster * 3) / 2) + 1 ] = (uint8_t)((next_cluster >> 4) & 0xFF);
+      }
+    }
+  }
+  
+  // Сектор 2: Корневой каталог (Root Directory)
+  else if (lba == 2) {
+    // Структура записи FAT12 для файла "INDEX   HTML"
+    uint8_t dir_entry[32] = {
+      'I', 'N', 'D', 'E', 'X', ' ', ' ', ' ', // Имя (8 символов)
+      'H', 'T', 'M',                          // Расширение (3 символа)
+      0x01,                                   // Атрибуты (0x01 = Read Only, чтобы пользователь случайно не удалил)
+      0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+      0x00, 0x00, 0x21, 0x00,                 // Время/Дата создания (заглушка)
+      0x02, 0x00,                             // Стартовый кластер (Кластер №2)
+      (uint8_t)(HTML_DATA_LEN),             // Размер файла в байтах (Low byte)
+      (uint8_t)(HTML_DATA_LEN >> 8),
+      (uint8_t)(HTML_DATA_LEN >> 16),
+      (uint8_t)(HTML_DATA_LEN >> 24)        // Размер файла (High byte)
+    };
+    memcpy(buf, dir_entry, 32);
+  }
+  
+  // Сектора 3 и далее: Область данных (Сюда проецируется наш массив HTML)
+  else if (lba >= 3) {
+    uint32_t file_offset = (lba - 3) * DISK_SECTOR_SIZE;
+    
+    if (file_offset < HTML_DATA_LEN) {
+      uint32_t bytes_to_read = HTML_DATA_LEN - file_offset;
+      if (bytes_to_read > DISK_SECTOR_SIZE) {
+        bytes_to_read = DISK_SECTOR_SIZE;
+      }
+      // Копируем кусок HTML-кода из Flash памяти в USB-буфер чтения
+      memcpy(buf, &HTML_DATA[file_offset], bytes_to_read);
+    }
+  }
+
+  return bufsize;
+}
+
+int32_t msc_write_cb(uint32_t lba, uint8_t* buffer, uint32_t bufsize) {
+  (void) lba; (void) buffer;
+  return bufsize; 
+}
+
+void msc_flush_cb(void) {
+
+}
+
+bool msc_start_stop_cb_sd(uint8_t power_condition, bool start, bool load_eject) {
+  (void) power_condition;
+  if ( load_eject ) {
+    if (start) {
+      // load disk storage
+    } else {
+      // eject disk
+    }
+  }
+  return true;
 }

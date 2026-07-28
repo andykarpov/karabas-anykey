@@ -13,7 +13,7 @@ struct KeyConfig {
 
 enum LedMode {
   LED_OFF,
-  LED_WORKING,      // Горит постоянно (Клавиатура успешно загружена и работает)
-  LED_CONFIG_MODE,  // Плавное редкое мигание (Идет интерактивный опрос в визарде)
-  LED_NO_CONFIG     // Частое аварийное мигание (Конфигурация отсутствует в памяти)
+  LED_WORKING,
+  LED_CONFIG_MODE,
+  LED_NO_CONFIG
 };
