@@ -48,17 +48,29 @@
       <div>✓ Кнопок для прошивки: <span class="font-bold text-white">{{ parsedConfig.totalKeys }}</span></div>
     </div>
 
-    <!-- Кнопка отправки команды в контроллер RP2040 -->
-    <button 
-      @click="uploadDirectlyToController" 
-      :disabled="!parsedConfig || isUploading"
-      class="w-full py-3 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-30 disabled:cursor-not-allowed text-white font-bold rounded-lg text-xs flex items-center justify-center gap-2 shadow-lg transition-all"
-    >
-      <!-- Вращающийся спиннер во время загрузки, иначе просто галочка -->
-      <div v-if="isUploading" class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-      <BaseIcon v-else name="check" className="w-4 h-4" />
-      <span>{{ isUploading ? 'Запись во Flash память клавиатуры...' : 'Прошить напрямую в контроллер' }}</span>
-    </button>
+    <!-- ДВЕ КНОПКИ ДЕЙСТВИЯ ПОСЛЕ ЗАГРУЗКИ КОНФИГА -->
+    <div v-if="parsedConfig" class="grid grid-cols-1 sm:grid-cols-2 gap-4 animate-fade-in">
+      <!-- Вариант 1: Перейти к редактированию раскладки (НОВОЕ) -->
+      <button 
+        @click="editLoadedConfiguration" 
+        class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer"
+      >
+        ✏ Изменить раскладку
+      </button>
+
+      <!-- Кнопка отправки команды в контроллер RP2040 -->
+      <button 
+        @click="uploadDirectlyToController" 
+        :disabled="!parsedConfig || isUploading"
+        class="w-full py-3 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-30 disabled:cursor-not-allowed text-white font-bold rounded-lg text-xs flex items-center justify-center gap-2 shadow-lg transition-all"
+      >
+        <!-- Вращающийся спиннер во время загрузки, иначе просто галочка -->
+        <div v-if="isUploading" class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+        <BaseIcon v-else name="check" className="w-4 h-4" />
+        <span>{{ isUploading ? 'Запись во Flash память клавиатуры...' : 'Прошить напрямую в контроллер' }}</span>
+      </button>
+    </div>
+
   </div>
 </template>
 
@@ -143,41 +155,53 @@ const processFile = (file) => {
   reader.readAsText(file);
 };
 
+// Импортируем данные в Pinia и перебрасываем пользователя на Шаг 3 (Макросы)
+const editLoadedConfiguration = () => {
+  if (!parsedConfig.value) return;
+  
+  store.config = {
+    modelName: parsedConfig.value.modelName,
+    totalKeys: parsedConfig.value.totalKeys,
+    rowsCount: parsedConfig.value.rowsCount || 0,
+    rowLayouts: parsedConfig.value.rowLayouts || [],
+    matrixMap: parsedConfig.value.matrixMap || [],
+    hidLayers: parsedConfig.value.hidLayers
+  };
+
+  console.log('🔄 [Импорт]: Конфиг успешно загружен в RAM визарда. Переход к редактированию раскладки.');
+  
+  // Переключаем визард сразу на Шаг 3 (Назначение HID-кодов)
+  store.currentStep = 3;
+};
+
 // Отправка прошивке по WebSerial протоколу
 const uploadDirectlyToController = async () => {
   isUploading.value = true;
   try {
     const connected = await serial.connect();
-    if (!connected) throw new Error("Не удалось открыть WebSerial порт. Убедитесь, что устройство подключено.");
+    if (!connected) throw new Error("Устройство не найдено.");
 
-    // Сериализуем данные в компактную строку
     const configString = JSON.stringify(parsedConfig.value);
-    
-    // Отправляем текстовую команду прямой прошивки, которую ждет loop() на RP2040
     await serial.sendCommand(`WRITE_CONFIG:${configString}`);
     
-    // Синхронизируем состояние Pinia стора, чтобы на 6-м шаге всё отобразилось корректно
+    // Синхронизируем стор для Шага 5
     store.config = {
       modelName: parsedConfig.value.modelName,
       totalKeys: parsedConfig.value.totalKeys,
       rowsCount: parsedConfig.value.rowsCount || 0,
       rowLayouts: parsedConfig.value.rowLayouts || [],
-      keyNames: parsedConfig.value.keyNames || [],
       matrixMap: parsedConfig.value.matrixMap || [],
       hidLayers: parsedConfig.value.hidLayers
     };
 
-    alert("Конфигурация успешно прошита во внутреннюю Flash память (LittleFS) контроллера!");
-    
-    // Перебрасываем на финальный шаг (публикация/экспорт)
-    store.currentStep = 5;
-
+    alert("Конфигурация успешно прошита напрямую!");
+    store.currentStep = 5; // На шаг финала
   } catch (err) {
-    alert(`Ошибка работы с WebSerial: ${err.message}`);
+    alert(`Ошибка: ${err.message}`);
   } finally {
     isUploading.value = false;
     serial.disconnect();
-    if (fileInput.value) fileInput.value.value = ''; // Очистка инпута после операции
+    if (fileInput.value) fileInput.value.value = '';
   }
 };
 </script>

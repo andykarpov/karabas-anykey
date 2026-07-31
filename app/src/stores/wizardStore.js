@@ -41,10 +41,10 @@ export const useWizardStore = defineStore('wizard', () => {
   const prevStep = () => { if (currentStep.value > 1) currentStep.value--; };
 
   const initializeHidMapping = () => {
-    if (config.value.hidLayers.base.length !== config.value.totalKeys) {
+    if (!config.value.hidLayers.base || config.value.hidLayers.base.length !== config.value.totalKeys) {
       config.value.hidLayers.base = Array(config.value.totalKeys).fill('NONE');
     }
-    if (config.value.hidLayers.fn.length !== config.value.totalKeys) {
+    if (!config.value.hidLayers.fn || config.value.hidLayers.fn.length !== config.value.totalKeys) {
       config.value.hidLayers.fn = Array(config.value.totalKeys).fill('NONE');
     }
   };

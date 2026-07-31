@@ -105,6 +105,15 @@ const resetToHome = () => {
 const handleNext = () => {
   if (store.currentStep === 1 && store.config.modelName === ' ') store.config.modelName = '';
   if (store.currentStep === 2) store.initializeHidMapping(); // Инициализируем HID сразу после настройки рядов
+  if (store.currentStep === 3) {
+    // Если в конфиге уже есть готовая карта физических пинов (мы редактируем файл),
+    // нам не нужно заново заставлять пользователя нажимать кнопки. Прыгаем сразу на Финал (Шаг 5).
+    if (store.config.matrixMap && store.config.matrixMap.length === store.config.totalKeys) {
+      console.log('⏭ [Навигация]: Карта матрицы заполнена. Пропуск физического опроса, переход на Финал.');
+      store.currentStep = 5; 
+      return; // Прерываем стандартный шаг
+    }
+  }
   store.nextStep();
 };
 
