@@ -124,35 +124,78 @@ const processFile = (file) => {
   
   reader.onload = (e) => {
     try {
-        const json = JSON.parse(e.target.result);
-        
-        if (!json.modelName || !json.totalKeys || !json.matrixMap || !json.hidLayers) {
+      const json = JSON.parse(e.target.result);
+      
+      if (!json.modelName || !json.totalKeys || !json.matrixMap || !json.hidLayers) {
         throw new Error("В файле отсутствуют обязательные поля.");
-        }
+      }
 
-        // ЛЕЧЕБНЫЙ ХАК: Если в загружаемом файле секция topology оказалась пустой, 
-        // автоматически восстанавливаем её на лету перед прошивкой!
-        if (!json.topology || !json.topology.rowPins || json.topology.rowPins.length === 0) {
-        console.warn("⚠ [Валидатор]: В файле пустая топология. Пересчитываем пины...");
-        const setA = new Set();
-        const setB = new Set();
-        json.matrixMap.forEach(item => {
-            setA.add(item.pinA);
-            setB.add(item.pinB);
-        });
-        json.topology = {
-            rowPins: Array.from(setA).sort((a, b) => a - b),
-            colPins: Array.from(setB).sort((a, b) => a - b)
-        };
-        json.rowsCount = json.topology.rowPins.length;
+      // 1. ИСПРАВЛЕНИЕ rowsCount под реальную геометрию рядов
+      if (json.rowLayouts && json.rowsCount !== json.rowLayouts.length) {
+        console.warn(`🔧 [Импорт]: Исправлен rowsCount с ${json.rowsCount} на ${json.rowLayouts.length}`);
+        json.rowsCount = json.rowLayouts.length;
+      }
+
+      // 2. СТРОГАЯ НОРМАЛИЗАЦИЯ И СОРТИРОВКА ПИНОВ КНОПОК ПО MIN/MAX
+      console.log('🔄 [Импорт]: Проверка и нормализация пар pinA/pinB...');
+      json.matrixMap = json.matrixMap.map(item => {
+        const rawA = item.pinA;
+        const rawB = item.pinB;
+        
+        const correctA = Math.min(rawA, rawB);
+        const correctB = Math.max(rawA, rawB);
+        
+        if (rawA !== correctA || rawB !== correctB) {
+          console.log(`  -> Кнопка #${item.keyIndex}: пара [${rawA}, ${rawB}] исправлена на [${correctA}, ${correctB}]`);
         }
         
-        parsedConfig.value = json;
+        return {
+          ...item,
+          pinA: correctA,
+          pinB: correctB
+        };
+      });
+
+      // 3. ПЕРЕСЧЕТ И ЧИСТКА ТОПОЛОГИИ БЕЗ ПЕРЕСЕЧЕНИЙ
+      // Так как пины могли перевернуться, мы обязаны полностью пересобрать rowPins и colPins
+      const finalRows = new Set();
+      const finalCols = new Set();
+      
+      json.matrixMap.forEach(item => {
+        finalRows.add(item.pinA);
+        finalCols.add(item.pinB);
+      });
+
+      // Защита от короткого замыкания: убираем пересечения, если они остались
+      finalRows.forEach(pin => {
+        if (finalCols.has(pin)) {
+          finalCols.delete(pin);
+          console.warn(`⚡ [Импорт - Защита]: Пин ${pin} удален из колонок, так как он занят под ряд.`);
+        }
+      });
+
+      const uniqueRows = Array.from(finalRows).sort((a, b) => a - b);
+      const uniqueCols = Array.from(finalCols).sort((a, b) => a - b);
+
+      // Перезаписываем очищенную топологию в объект перед отправкой в МК
+      json.topology = {
+        rowPins: uniqueRows,
+        colPins: uniqueCols,
+        rowsDetectedCount: uniqueRows.length,
+        colsDetectedCount: uniqueCols.length
+      };
+
+      console.log('✅ [Импорт]: Топология успешно пересчитана. Ряды:', uniqueRows, 'Колонки:', uniqueCols);
+      
+      parsedConfig.value = json;
     } catch (err) {
-        alert(`Ошибка: ${err.message}`);
+      alert(`Ошибка: ${err.message}`);
+      parsedConfig.value = null;
+      selectedFileName.value = '';
+      if (fileInput.value) fileInput.value.value = '';
     }
   };
-  reader.readAsText(file);
+  reader.readAsText(file); // Читаем первый выбранный файл
 };
 
 // Импортируем данные в Pinia и перебрасываем пользователя на Шаг 3 (Макросы)

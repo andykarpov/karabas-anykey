@@ -32,49 +32,75 @@ const store = useWizardStore();
 const serial = new WebSerialService();
 
 const buildFinalJson = () => {
-  // Напрямую вытаскиваем уникальные пины из карты опроса шлейфа, 
-  // полностью исключая сбои реактивности геттеров
-  const setA = new Set();
-  const setB = new Set();
+  const finalRows = new Set();
+  const finalCols = new Set();
   
+  // Проходим по упорядоченным парам
   store.config.matrixMap.forEach(item => {
-    setA.add(item.pinA);
-    setB.add(item.pinB);
+    finalRows.add(item.pinA); // Меньшие пины жестко идут в Ряды
+    finalCols.add(item.pinB); // Большие пины идут в Колонки
   });
 
-  const uniqueRows = Array.from(setA).sort((a, b) => a - b);
-  const uniqueCols = Array.from(setB).sort((a, b) => a - b);
+  // КРИТИЧЕСКАЯ ОЧИСТКА: Если пин попал в колонки, но он уже есть в рядах,
+  // принудительно удаляем его из колонок, чтобы исключить КЗ на плате!
+  finalRows.forEach(pin => {
+    if (finalCols.has(pin)) {
+      finalCols.delete(pin);
+      console.warn(`⚡ [Защита топологии]: Пин ${pin} удален из колонок, так как он занят под ряд.`);
+    }
+  });
 
-  console.log('📦 [Экспорт]: Сборка единого JSON. Выявленные строки:', uniqueRows, 'Колонки:', uniqueCols);
+  const uniqueRows = Array.from(finalRows).sort((a, b) => a - b);
+  const uniqueCols = Array.from(finalCols).sort((a, b) => a - b);
+
+  console.log('📦 [Экспорт]: Чистая топология без пересечений. Ряды:', uniqueRows, 'Колонки:', uniqueCols);
 
   return {
     modelName: store.config.modelName.trim(),
     totalKeys: store.config.totalKeys,
-    rowsCount: uniqueRows.length, // Динамически пишем реальное число рядов
+    rowsCount: store.config.rowsCount, 
     rowLayouts: store.config.rowLayouts,
     matrixMap: store.config.matrixMap,
     hidLayers: store.config.hidLayers,
     topology: {
-      rowPins: uniqueRows, // Жестко передаем массив чисел
-      colPins: uniqueCols  // Жестко передаем массив чисел
+      rowPins: uniqueRows,         
+      colPins: uniqueCols,         
+      rowsDetectedCount: uniqueRows.length, 
+      colsDetectedCount: uniqueCols.length
     }
   };
 };
 
 // 1. Отправка общей структуры по WebSerial прямо в МК
+// Внутри src/components/StepSubmit.vue
 const applyLocallyToController = async () => {
+  console.log('📤 [Финал]: Попытка прямой прошивки конфигурации в LittleFS...');
   try {
-    if (await serial.connect()) {
-      const finalConfigString = JSON.stringify(buildFinalJson());
-      await serial.sendCommand(`WRITE_CONFIG:${finalConfigString}`);
-      alert('Конфигурация успешно прошита в LittleFS память RP2040!');
+    // Принудительно запрашиваем переподключение, чтобы сбросить фантомные дескрипторы Linux
+    const connected = await serial.connect();
+    
+    if (!connected) {
+      throw new Error("Контроллер не отвечает. Пожалуйста, передерните USB-кабель клавиатуры.");
     }
+
+    const finalConfigString = JSON.stringify(buildFinalJson());
+    
+    // Отправляем команду записи
+    await serial.sendCommand(`WRITE_CONFIG:${finalConfigString}`);
+    
+    // Даем 100мс плате на гарантированную запись файла в Flash
+    await new Promise(resolve => setTimeout(resolve, 100));
+    
+    alert('🎉 Конфигурация успешно прошита в LittleFS память RP2040 и активирована!');
   } catch (error) {
-    alert('Ошибка WebSerial: ' + error.message);
+    console.error('❌ [Ошибка финала]:', error);
+    alert('🛑 Ошибка прошивки: ' + error.message + '\n\nРешение: Переподключите клавиатуру к USB порту ПК и нажмите кнопку еще раз.');
   } finally {
-    serial.disconnect();
+    serial.disconnect(); // Намертво закрываем порт, чтобы запустить HID режим клавиатуры
+    console.log('🔌 [Финал]: WebSerial сессия полностью закрыта.');
   }
 };
+
 
 // 2. Скачивание точно такой же структуры в виде файла на ПК
 const downloadJsonFile = () => {

@@ -194,8 +194,11 @@ const startPollCycle = async () => {
 
     const match = response.match(/PIN_A:(\d+),PIN_B:(\d+)/);
     if (match) {
-      const pinA = parseInt(match[1]); // ИСПРАВЛЕНО: берем строго первую подгруппу регулярки
-      const pinB = parseInt(match[2]); // ИСПРАВЛЕНО: берем строго вторую подгруппу регулярки
+
+      const rawPinA = parseInt(match[1]);
+      const rawPinB = parseInt(match[2]);
+      const pinA = Math.min(rawPinA, rawPinB);
+      const pinB = Math.max(rawPinA, rawPinB);
 
       if (pinA === lastRegisteredPair.value.pinA && pinB === lastRegisteredPair.value.pinB) {
         console.warn(`🛑 [Защита удержания]: Повтор замера.`);
