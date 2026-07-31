@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
+import { ConfigParserService } from '../services/configParser';
 
 export const useWizardStore = defineStore('wizard', () => {
 
@@ -87,22 +88,13 @@ export const useWizardStore = defineStore('wizard', () => {
 
   // Automap the 26-pin ribbon cable on rows / cols (After Step 4)
   const autoDetectedMatrix = computed(() => {
-    if (config.value.matrixMap.length === 0) return null;
-    const setA = new Set();
-    const setB = new Set();
-    config.value.matrixMap.forEach(item => {
-      setA.add(item.pinA);
-      setB.add(item.pinB);
-    });
-    const groupA = Array.from(setA).sort((a, b) => a - b);
-    const groupB = Array.from(setB).sort((a, b) => a - b);
+    const { topology } = ConfigParserService.processMatrixTopology(config.value.matrixMap);
+    
+    if (topology.rowsDetectedCount === 0) return null;
 
     return {
-      rowsDetectedCount: groupA.length,
-      colsDetectedCount: groupB.length,
-      rowPins: groupA,
-      colPins: groupB,
-      resolvedKeys: config.value.matrixMap.map(item => ({
+      ...topology,
+      resolvedKeys: config.value.matrixMap.map((item) => ({
         keyIndex: item.keyIndex,
         keyName: config.value.hidLayers.base[item.keyIndex].replace('KEY_', ''), 
         physicalPinA: item.pinA,
@@ -112,6 +104,20 @@ export const useWizardStore = defineStore('wizard', () => {
       }))
     };
   });
+
+  // Функция сборки итогового пакета (используется и для МК, и для сохранения файла)
+  const buildFinalOutput = () => {
+    const { normalizedMap, topology } = ConfigParserService.processMatrixTopology(config.value.matrixMap);
+    return {
+      modelName: config.value.modelName.trim(),
+      totalKeys: config.value.totalKeys,
+      rowsCount: config.value.rowsCount,
+      rowLayouts: config.value.rowLayouts,
+      matrixMap: normalizedMap,
+      hidLayers: config.value.hidLayers,
+      topology: topology
+    };
+  };
 
   return {
     currentStep,
@@ -126,6 +132,7 @@ export const useWizardStore = defineStore('wizard', () => {
     allocatedKeysCount,
     initializeRows,
     initializeHidMapping,
-    autoDetectedMatrix
+    autoDetectedMatrix,
+    buildFinalOutput
   };
 });

@@ -78,6 +78,7 @@
 import { ref } from 'vue';
 import { useWizardStore } from '../stores/wizardStore';
 import { WebSerialService } from '../services/webSerial';
+import { ConfigParserService } from '../services/configParser';
 
 const store = useWizardStore();
 const serial = new WebSerialService();
@@ -121,99 +122,23 @@ const handleFileDrop = (event) => {
 const processFile = (file) => {
   selectedFileName.value = file.name;
   const reader = new FileReader();
-  
   reader.onload = (e) => {
-    try {
-      const json = JSON.parse(e.target.result);
-      
-      if (!json.modelName || !json.totalKeys || !json.matrixMap || !json.hidLayers) {
-        throw new Error("В файле отсутствуют обязательные поля.");
-      }
-
-      // 1. ИСПРАВЛЕНИЕ rowsCount под реальную геометрию рядов
-      if (json.rowLayouts && json.rowsCount !== json.rowLayouts.length) {
-        console.warn(`🔧 [Импорт]: Исправлен rowsCount с ${json.rowsCount} на ${json.rowLayouts.length}`);
-        json.rowsCount = json.rowLayouts.length;
-      }
-
-      // 2. СТРОГАЯ НОРМАЛИЗАЦИЯ И СОРТИРОВКА ПИНОВ КНОПОК ПО MIN/MAX
-      console.log('🔄 [Импорт]: Проверка и нормализация пар pinA/pinB...');
-      json.matrixMap = json.matrixMap.map(item => {
-        const rawA = item.pinA;
-        const rawB = item.pinB;
-        
-        const correctA = Math.min(rawA, rawB);
-        const correctB = Math.max(rawA, rawB);
-        
-        if (rawA !== correctA || rawB !== correctB) {
-          console.log(`  -> Кнопка #${item.keyIndex}: пара [${rawA}, ${rawB}] исправлена на [${correctA}, ${correctB}]`);
-        }
-        
-        return {
-          ...item,
-          pinA: correctA,
-          pinB: correctB
-        };
-      });
-
-      // 3. ПЕРЕСЧЕТ И ЧИСТКА ТОПОЛОГИИ БЕЗ ПЕРЕСЕЧЕНИЙ
-      // Так как пины могли перевернуться, мы обязаны полностью пересобрать rowPins и colPins
-      const finalRows = new Set();
-      const finalCols = new Set();
-      
-      json.matrixMap.forEach(item => {
-        finalRows.add(item.pinA);
-        finalCols.add(item.pinB);
-      });
-
-      // Защита от короткого замыкания: убираем пересечения, если они остались
-      finalRows.forEach(pin => {
-        if (finalCols.has(pin)) {
-          finalCols.delete(pin);
-          console.warn(`⚡ [Импорт - Защита]: Пин ${pin} удален из колонок, так как он занят под ряд.`);
-        }
-      });
-
-      const uniqueRows = Array.from(finalRows).sort((a, b) => a - b);
-      const uniqueCols = Array.from(finalCols).sort((a, b) => a - b);
-
-      // Перезаписываем очищенную топологию в объект перед отправкой в МК
-      json.topology = {
-        rowPins: uniqueRows,
-        colPins: uniqueCols,
-        rowsDetectedCount: uniqueRows.length,
-        colsDetectedCount: uniqueCols.length
-      };
-
-      console.log('✅ [Импорт]: Топология успешно пересчитана. Ряды:', uniqueRows, 'Колонки:', uniqueCols);
-      
-      parsedConfig.value = json;
-    } catch (err) {
-      alert(`Ошибка: ${err.message}`);
-      parsedConfig.value = null;
-      selectedFileName.value = '';
-      if (fileInput.value) fileInput.value.value = '';
-    }
-  };
+  try {
+    const json = JSON.parse(e.target.result);
+    parsedConfig.value = ConfigParserService.validateAndRepair(json);    
+  } catch (err) {
+    alert(`Ошибка: ${err.message}`);
+    parsedConfig.value = null;
+  }
+};
   reader.readAsText(file); // Читаем первый выбранный файл
 };
 
 // Импортируем данные в Pinia и перебрасываем пользователя на Шаг 3 (Макросы)
 const editLoadedConfiguration = () => {
   if (!parsedConfig.value) return;
-  
-  store.config = {
-    modelName: parsedConfig.value.modelName,
-    totalKeys: parsedConfig.value.totalKeys,
-    rowsCount: parsedConfig.value.rowsCount || 0,
-    rowLayouts: parsedConfig.value.rowLayouts || [],
-    matrixMap: parsedConfig.value.matrixMap || [],
-    hidLayers: parsedConfig.value.hidLayers
-  };
-
+  store.config = { ...parsedConfig.value };
   console.log('🔄 [Импорт]: Конфиг успешно загружен в RAM визарда. Переход к редактированию раскладки.');
-  
-  // Переключаем визард сразу на Шаг 3 (Назначение HID-кодов)
   store.currentStep = 3;
 };
 
@@ -221,30 +146,15 @@ const editLoadedConfiguration = () => {
 const uploadDirectlyToController = async () => {
   isUploading.value = true;
   try {
-    const connected = await serial.connect();
-    if (!connected) throw new Error("Устройство не найдено.");
-
-    const configString = JSON.stringify(parsedConfig.value);
-    await serial.sendCommand(`WRITE_CONFIG:${configString}`);
-    
-    // Синхронизируем стор для Шага 5
-    store.config = {
-      modelName: parsedConfig.value.modelName,
-      totalKeys: parsedConfig.value.totalKeys,
-      rowsCount: parsedConfig.value.rowsCount || 0,
-      rowLayouts: parsedConfig.value.rowLayouts || [],
-      matrixMap: parsedConfig.value.matrixMap || [],
-      hidLayers: parsedConfig.value.hidLayers
-    };
-
-    alert("Конфигурация успешно прошита напрямую!");
+    await serial.uploadConfig(parsedConfig.value);    
+    store.config = { ...parsedConfig.value };
+    alert("Конфигурация успешно записана во внутреннюю память Flash!");
     store.currentStep = 5; // На шаг финала
   } catch (err) {
-    alert(`Ошибка: ${err.message}`);
+    alert(`Ошибка прошивки: ${err.message}`);
   } finally {
     isUploading.value = false;
     serial.disconnect();
-    if (fileInput.value) fileInput.value.value = '';
   }
 };
 </script>

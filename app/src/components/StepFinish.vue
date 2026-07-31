@@ -31,80 +31,20 @@ import { WebSerialService } from '../services/webSerial';
 const store = useWizardStore();
 const serial = new WebSerialService();
 
-const buildFinalJson = () => {
-  const finalRows = new Set();
-  const finalCols = new Set();
-  
-  // Проходим по упорядоченным парам
-  store.config.matrixMap.forEach(item => {
-    finalRows.add(item.pinA); // Меньшие пины жестко идут в Ряды
-    finalCols.add(item.pinB); // Большие пины идут в Колонки
-  });
-
-  // КРИТИЧЕСКАЯ ОЧИСТКА: Если пин попал в колонки, но он уже есть в рядах,
-  // принудительно удаляем его из колонок, чтобы исключить КЗ на плате!
-  finalRows.forEach(pin => {
-    if (finalCols.has(pin)) {
-      finalCols.delete(pin);
-      console.warn(`⚡ [Защита топологии]: Пин ${pin} удален из колонок, так как он занят под ряд.`);
-    }
-  });
-
-  const uniqueRows = Array.from(finalRows).sort((a, b) => a - b);
-  const uniqueCols = Array.from(finalCols).sort((a, b) => a - b);
-
-  console.log('📦 [Экспорт]: Чистая топология без пересечений. Ряды:', uniqueRows, 'Колонки:', uniqueCols);
-
-  return {
-    modelName: store.config.modelName.trim(),
-    totalKeys: store.config.totalKeys,
-    rowsCount: store.config.rowsCount, 
-    rowLayouts: store.config.rowLayouts,
-    matrixMap: store.config.matrixMap,
-    hidLayers: store.config.hidLayers,
-    topology: {
-      rowPins: uniqueRows,         
-      colPins: uniqueCols,         
-      rowsDetectedCount: uniqueRows.length, 
-      colsDetectedCount: uniqueCols.length
-    }
-  };
-};
-
-// 1. Отправка общей структуры по WebSerial прямо в МК
-// Внутри src/components/StepSubmit.vue
 const applyLocallyToController = async () => {
-  console.log('📤 [Финал]: Попытка прямой прошивки конфигурации в LittleFS...');
   try {
-    // Принудительно запрашиваем переподключение, чтобы сбросить фантомные дескрипторы Linux
-    const connected = await serial.connect();
-    
-    if (!connected) {
-      throw new Error("Контроллер не отвечает. Пожалуйста, передерните USB-кабель клавиатуры.");
-    }
-
-    const finalConfigString = JSON.stringify(buildFinalJson());
-    
-    // Отправляем команду записи
-    await serial.sendCommand(`WRITE_CONFIG:${finalConfigString}`);
-    
-    // Даем 100мс плате на гарантированную запись файла в Flash
-    await new Promise(resolve => setTimeout(resolve, 100));
-    
-    alert('🎉 Конфигурация успешно прошита в LittleFS память RP2040 и активирована!');
+    const finalData = store.buildFinalOutput();
+    await serial.uploadConfig(finalData);
+    alert('🎉 Конфигурация успешно прошита в LittleFS память RP2040!');
   } catch (error) {
-    console.error('❌ [Ошибка финала]:', error);
-    alert('🛑 Ошибка прошивки: ' + error.message + '\n\nРешение: Переподключите клавиатуру к USB порту ПК и нажмите кнопку еще раз.');
+    alert('🛑 Ошибка прошивки: ' + error.message);
   } finally {
-    serial.disconnect(); // Намертво закрываем порт, чтобы запустить HID режим клавиатуры
-    console.log('🔌 [Финал]: WebSerial сессия полностью закрыта.');
+    serial.disconnect();
   }
 };
 
-
-// 2. Скачивание точно такой же структуры в виде файла на ПК
 const downloadJsonFile = () => {
-  const finalData = buildFinalJson();
+  const finalData = store.buildFinalOutput();
   const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(finalData, null, 2));
   const a = document.createElement('a');
   a.setAttribute("href", dataStr);
@@ -114,11 +54,11 @@ const downloadJsonFile = () => {
 
 const shareConfig = async () => {
   try {
-    const finalOutput = { ...store.config, analysis: store.autoDetectedMatrix };
+    const finalData = store.buildFinalOutput();
     const response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/keyboard-configs`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${store.githubUser?.token}` },
-      body: JSON.stringify(finalOutput)
+      body: JSON.stringify(finalData)
     });
     if (response.ok) alert('Конфигурация успешно сохранена в API!');
   } catch (error) { console.error(error); }
