@@ -1,6 +1,6 @@
 <template>
   <div class="min-h-screen bg-gray-900 text-gray-100 flex flex-col justify-between p-6">
-    <header class="max-w-4xl w-full mx-auto mb-8">
+    <header class="max-w-6xxl w-full mx-auto mb-8">
       <div class="flex items-center justify-between mb-4">
         <h1 class="text-2xl font-bold text-indigo-400 flex items-center gap-2 cursor-pointer" @click="resetToHome">
           <BaseIcon name="settings" className="w-7 h-7" /> Keyboard Matrix Wizard
@@ -17,7 +17,7 @@
       <WizardStepper />
     </header>
 
-    <main class="max-w-4xl w-full mx-auto bg-gray-800 p-6 rounded-xl shadow-xl flex-grow flex flex-col justify-center">
+    <main class="max-w-6xxl w-full mx-auto bg-gray-800 p-6 rounded-xl shadow-xl flex-grow flex flex-col justify-center">
       <!-- Проверяем чистый стартовый маркер пустого имени -->
       <div v-if="store.currentStep === 1 && (!store.config.modelName || store.config.modelName === '')" class="grid grid-cols-1 md:grid-cols-2 gap-8 py-4">
         
@@ -56,7 +56,7 @@
       </div>
     </main>
 
-    <footer v-if="store.config.modelName && store.config.modelName !== ' '" class="max-w-4xl w-full mx-auto mt-6 flex justify-between">
+    <footer v-if="store.config.modelName && store.config.modelName !== ' '" class="max-w-6xxl w-full mx-auto mt-6 flex justify-between">
       <button @click="store.prevStep" :disabled="store.currentStep === 1" class="px-6 py-2 bg-gray-700 rounded-lg hover:bg-gray-600 disabled:opacity-50 flex items-center gap-2">
         <BaseIcon name="arrow-left" className="w-4 h-4" /> Назад
       </button>
