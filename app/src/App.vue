@@ -17,7 +17,7 @@
       <WizardStepper />
     </header>
 
-    <main class="max-w-6xxl w-full mx-auto bg-gray-800 p-6 rounded-xl shadow-xl flex-grow flex flex-col justify-center">
+    <main class="max-w-6xxl w-full mx-auto bg-gray-800 p-6 rounded-xl shadow-xl flex-grow flex flex-col justify-start">
       <!-- Проверяем чистый стартовый маркер пустого имени -->
       <div v-if="store.currentStep === 1 && (!store.config.modelName || store.config.modelName === '')" class="grid grid-cols-1 md:grid-cols-2 gap-8 py-4">
         
@@ -70,7 +70,6 @@
 <script setup>
 import { computed, onMounted } from 'vue';
 import { useWizardStore } from './stores/wizardStore';
-
 import WizardStepper from './components/WizardStepper.vue';
 import QuickUploadPanel from './components/QuickUploadPanel.vue';
 import StepGeneral from './components/StepGeneral.vue';

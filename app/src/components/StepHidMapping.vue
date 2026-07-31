@@ -27,9 +27,6 @@
     <!-- Интерактивная сетка маппинга текущего активного слоя -->
     <div class="overflow-x-auto p-4 bg-gray-950 rounded-xl border border-gray-800 space-y-4">
       <div v-for="(rowKeys, rIdx) in store.config.rowLayouts" :key="rIdx" class="flex space-x-2 pb-2">
-        <div class="text-[10px] font-mono text-gray-500 flex items-center justify-center w-12 border border-gray-800 rounded bg-gray-900/40">
-          R-{{ rIdx + 1 }}
-        </div>
         
         <div v-for="cIdx in rowKeys" :key="cIdx" class="p-2 bg-gray-900 border border-indigo-500/30 rounded-lg flex flex-col justify-between h-24 w-28 min-w-[112px]">
           <div class="flex justify-between items-center text-[9px] font-mono">

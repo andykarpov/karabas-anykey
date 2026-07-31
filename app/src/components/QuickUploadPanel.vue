@@ -50,7 +50,7 @@
 
     <!-- ДВЕ КНОПКИ ДЕЙСТВИЯ ПОСЛЕ ЗАГРУЗКИ КОНФИГА -->
     <div v-if="parsedConfig" class="grid grid-cols-1 sm:grid-cols-2 gap-4 animate-fade-in">
-      <!-- Вариант 1: Перейти к редактированию раскладки (НОВОЕ) -->
+      <!-- Кнопка 1: Перейти к редактированию раскладки -->
       <button 
         @click="editLoadedConfiguration" 
         class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer"
@@ -58,7 +58,7 @@
         ✏ Изменить раскладку
       </button>
 
-      <!-- Кнопка отправки команды в контроллер RP2040 -->
+      <!-- Кнопка 2: Отправка команды в контроллер RP2040 -->
       <button 
         @click="uploadDirectlyToController" 
         :disabled="!parsedConfig || isUploading"
@@ -131,14 +131,14 @@ const processFile = (file) => {
     parsedConfig.value = null;
   }
 };
-  reader.readAsText(file); // Читаем первый выбранный файл
+  reader.readAsText(file);
 };
 
 // Импортируем данные в Pinia и перебрасываем пользователя на Шаг 3 (Макросы)
 const editLoadedConfiguration = () => {
   if (!parsedConfig.value) return;
   store.config = { ...parsedConfig.value };
-  console.log('🔄 [Импорт]: Конфиг успешно загружен в RAM визарда. Переход к редактированию раскладки.');
+  console.log('🔄 [Импорт]: Конфиг успешно загружен. Переход к редактированию раскладки.');
   store.currentStep = 3;
 };
 

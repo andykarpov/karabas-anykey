@@ -8,12 +8,12 @@
         </p>
       </div>
 
-      <!-- ИНДИКАТОР И КНОПКА СБРОСА ПОРТА -->
+      <!-- Индикатор и кнопка сброса порта -->
       <div v-if="isConnected" class="flex flex-col sm:flex-row items-start sm:items-center gap-3">
         <div class="text-sm font-medium">
           Линия связи: 
           <span v-if="!isPortStalled" class="text-emerald-400 font-bold">● Подключено</span>
-          <span v-else class="text-red-500 font-bold animate-pulse">● Зависание (Нет ответа)</span>
+          <span v-else class="text-red-500 font-bold animate-pulse">● Ошибка (Нет ответа)</span>
         </div>
         
         <button 
@@ -220,9 +220,6 @@ const startPollCycle = async () => {
     }
 
   } catch (err) {
-    // =========================================================================
-    // АВТО-РЕАНИМАЦИЯ: Сюда мы падаем мгновенно при аппаратном сбросе USB в Linux
-    // =========================================================================
     console.error('🚨 [Сбой USB]: Зафиксирован тихий отвал порта:', err.message);
     clearWatchdog();
     isPortStalled.value = true;

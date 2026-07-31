@@ -56,7 +56,7 @@
           ></div>
         </button>
 
-        <!-- КОРОТКАЯ ТЕКСТОВАЯ ПОДПИСЬ ПОД ТОЧКОЙ -->
+        <!-- короткая подпись под точкой -->
         <span 
           :class="[
             'text-[10px] font-bold tracking-wide mt-2 transition-all duration-200 uppercase whitespace-nowrap hidden sm:block',
@@ -73,7 +73,7 @@
 
     </div>
 
-    <!-- ДИНАМИЧЕСКИЙ РАЗВЕРНУТЫЙ СУБТИТР С ПЛАВНЫМ ПОЯВЛЕНИЕМ -->
+    <!-- подзаголовок с описанием -->
     <div class="text-sm text-gray-400 flex items-center gap-2 font-medium bg-gray-950/30 p-3 rounded-lg border border-gray-800/40 animate-fade-in">
       <span class="text-indigo-400 font-mono text-xs px-2 py-0.5 bg-gray-900 border border-gray-800 rounded shadow-inner">
         ЭТАП {{ store.currentStep }}
