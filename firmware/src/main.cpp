@@ -14,7 +14,6 @@
 #include <ArduinoJson.h>
 #include <LittleFS.h>
 #include "Adafruit_TinyUSB.h"
-#include "html_data.h"
 
 int* rowPins = nullptr;
 int* colPins = nullptr;
@@ -41,14 +40,6 @@ unsigned long lastCommandTime = 0;
 unsigned long lastDebugPrint = 0;
 
 Adafruit_USBD_HID usb_hid(desc_hid_report, sizeof(desc_hid_report), HID_ITF_PROTOCOL_KEYBOARD, 2, false);
-
-Adafruit_USBD_MSC usb_msc;
-bool diskReady = false;
-
-int32_t msc_read_cb (uint32_t lba, void* buffer, uint32_t bufsize);
-int32_t msc_write_cb(uint32_t lba, uint8_t* buffer, uint32_t bufsize);
-void    msc_flush_cb(void);
-bool msc_start_stop_cb_sd(uint8_t power_condition, bool start, bool load_eject);
 
 void updateLedIndicator() {
   unsigned long currentMillis = millis();
@@ -169,7 +160,7 @@ uint8_t getHidCodeFromString(const char* str, bool& isModifier) {
   if (strcmp(str, "GRAVE") == 0) return HID_KEY_GRAVE;
   if (strcmp(str, "MINUS") == 0) return HID_KEY_MINUS;
   if (strcmp(str, "EQUAL") == 0) return HID_KEY_EQUAL;
-  if (strcmp(str, "BSPACE") == 0) return HID_KEY_BACKSPACE;
+  if (strcmp(str, "BACKSPACE") == 0) return HID_KEY_BACKSPACE;
 
   if (strcmp(str, "LBRACKET") == 0) return HID_KEY_BRACKET_LEFT;
   if (strcmp(str, "RBRACKET") == 0) return HID_KEY_BRACKET_RIGHT;
@@ -447,13 +438,6 @@ void setup()
 
   Serial.begin(115200);
   usb_hid.begin();
-  usb_msc.setID("Karabas", "Anykey Disk", "1.0");
-  usb_msc.setCapacity(DISK_SECTOR_COUNT, DISK_SECTOR_SIZE);
-  usb_msc.setReadWriteCallback(msc_read_cb, msc_write_cb, msc_flush_cb);
-  usb_msc.setStartStopCallback(0, msc_start_stop_cb_sd);
-  usb_msc.setUnitReady(0, true);
-  usb_msc.begin();
-  diskReady = true;
 
   // re-enumeration
   if (TinyUSBDevice.mounted()) {
@@ -544,101 +528,3 @@ void loop1()
   // nothing yet
 }
 
-int32_t msc_read_cb(uint32_t lba, void* buffer, uint32_t bufsize) {
-  uint8_t* buf = (uint8_t*) buffer;
-  memset(buf, 0, bufsize); // По умолчанию заполняем сектор нулями
-
-  // Сектор 0: Boot Record (Инструкции для ОС, что это файловая система FAT12)
-  if (lba == 0) {
-    buf[0] = 0xEB; buf[1] = 0x3C; buf[2] = 0x90; // Jump instruction
-    memcpy(&buf[3], "MSDOS5.0", 8);              // OEM Name
-    buf[11] = 0x00; buf[12] = 0x02;              // Bytes per sector (512)
-    buf[13] = 0x01;                              // Sectors per cluster (1)
-    buf[14] = 0x01; buf[15] = 0x00;              // Reserved sectors (1)
-    buf[16] = 0x01;                              // Number of FATs (1)
-    buf[17] = 0x10; buf[18] = 0x00;              // Max root directory entries (16)
-    buf[19] = (uint8_t)(DISK_SECTOR_COUNT);      // Total sectors (low)
-    buf[20] = (uint8_t)(DISK_SECTOR_COUNT >> 8); // Total sectors (high)
-    buf[21] = 0xF8;                              // Media descriptor (Fixed disk)
-    buf[22] = 0x01; buf[23] = 0x00;              // Sectors per FAT (1)
-    buf[510] = 0x55; buf[511] = 0xAA;            // Boot signature
-  }
-  
-  // Сектор 1: Таблица размещения файлов (FAT12 Table)
-  else if (lba == 1) {
-    buf[0] = 0xF8; buf[1] = 0xFF; buf[2] = 0xFF; // Фиксированные маркеры FAT12
-    
-    // Вычисляем, сколько кластеров занимает наш HTML-файл
-    uint32_t file_clusters = (HTML_DATA_LEN + DISK_SECTOR_SIZE - 1) / DISK_SECTOR_SIZE;
-    
-    // Создаем цепочку указателей FAT12
-    for (uint32_t i = 0; i < file_clusters; i++) {
-      uint32_t current_cluster = i + 2;
-      uint32_t next_cluster = (i == file_clusters - 1) ? 0xFFF : (current_cluster + 1); // 0xFFF - конец файла
-      
-      // Специфическая побитовая упаковка 12-битных адресов FAT12
-      if (current_cluster % 2 == 0) {
-        buf[ (current_cluster * 3) / 2 ]     = (uint8_t)(next_cluster & 0xFF);
-        buf[ ((current_cluster * 3) / 2) + 1 ] |= (uint8_t)((next_cluster >> 8) & 0x0F);
-      } else {
-        buf[ ((current_cluster * 3) / 2) ]   |= (uint8_t)((next_cluster << 4) & 0xF0);
-        buf[ ((current_cluster * 3) / 2) + 1 ] = (uint8_t)((next_cluster >> 4) & 0xFF);
-      }
-    }
-  }
-  
-  // Сектор 2: Корневой каталог (Root Directory)
-  else if (lba == 2) {
-    // Структура записи FAT12 для файла "INDEX   HTML"
-    uint8_t dir_entry[32] = {
-      'I', 'N', 'D', 'E', 'X', ' ', ' ', ' ', // Имя (8 символов)
-      'H', 'T', 'M',                          // Расширение (3 символа)
-      0x01,                                   // Атрибуты (0x01 = Read Only, чтобы пользователь случайно не удалил)
-      0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-      0x00, 0x00, 0x21, 0x00,                 // Время/Дата создания (заглушка)
-      0x02, 0x00,                             // Стартовый кластер (Кластер №2)
-      (uint8_t)(HTML_DATA_LEN),             // Размер файла в байтах (Low byte)
-      (uint8_t)(HTML_DATA_LEN >> 8),
-      (uint8_t)(HTML_DATA_LEN >> 16),
-      (uint8_t)(HTML_DATA_LEN >> 24)        // Размер файла (High byte)
-    };
-    memcpy(buf, dir_entry, 32);
-  }
-  
-  // Сектора 3 и далее: Область данных (Сюда проецируется наш массив HTML)
-  else if (lba >= 3) {
-    uint32_t file_offset = (lba - 3) * DISK_SECTOR_SIZE;
-    
-    if (file_offset < HTML_DATA_LEN) {
-      uint32_t bytes_to_read = HTML_DATA_LEN - file_offset;
-      if (bytes_to_read > DISK_SECTOR_SIZE) {
-        bytes_to_read = DISK_SECTOR_SIZE;
-      }
-      // Копируем кусок HTML-кода из Flash памяти в USB-буфер чтения
-      memcpy(buf, &HTML_DATA[file_offset], bytes_to_read);
-    }
-  }
-
-  return bufsize;
-}
-
-int32_t msc_write_cb(uint32_t lba, uint8_t* buffer, uint32_t bufsize) {
-  (void) lba; (void) buffer;
-  return bufsize; 
-}
-
-void msc_flush_cb(void) {
-
-}
-
-bool msc_start_stop_cb_sd(uint8_t power_condition, bool start, bool load_eject) {
-  (void) power_condition;
-  if ( load_eject ) {
-    if (start) {
-      // load disk storage
-    } else {
-      // eject disk
-    }
-  }
-  return true;
-}

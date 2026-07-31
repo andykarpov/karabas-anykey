@@ -23,6 +23,3 @@ const int TOTAL_PINS = 26;
 
 #define HID_KEY_FN 0xFE
 #define HID_KEY_NONE 0x00
-
-#define DISK_SECTOR_COUNT  512              // 512 секторов по 512 байт = 256 КБ виртуального диска
-#define DISK_SECTOR_SIZE   512
