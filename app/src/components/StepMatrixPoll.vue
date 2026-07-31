@@ -164,65 +164,77 @@ const startPollCycle = async () => {
   if (pollingIndex.value >= store.config.totalKeys) {
     clearWatchdog();
     isListening.value = false;
-    await serial.sendCommand('END_CONFIG');
+    try {
+      await serial.sendCommand('END_CONFIG');
+    } catch (e) {
+      console.warn("Не удалось отправить END_CONFIG, порт уже мертв.");
+    }
     store.nextStep();
     return;
   }
 
   isListening.value = true;
   isDelaying.value = false;
-  startWatchdog(); // Включаем контроль зависания
+  startWatchdog(); 
 
   try {
     const cmd = `POLL_KEY_${pollingIndex.value}`;
     await serial.sendCommand(cmd);
+    
+    // Ожидаем ответ от платы
     const response = await serial.readResponse();
     
-    // Ответ прилетел — сбрасываем аварийный флаг и таймер
+    // Если response === null, значит поток чтения закрылся со стороны ОС
+    if (response === null) {
+      throw new Error("Поток чтения принудительно закрыт операционной системой (USB Reset).");
+    }
+
     clearWatchdog();
     isPortStalled.value = false;
 
-    if (response) {
-      const match = response.match(/PIN_A:(\d+),PIN_B:(\d+)/);
-      
-      if (match) {
-        // ИСПРАВЛЕНИЕ БАГА: Извлекаем подстроки регулярного выражения из индексов 1 и 2!
-        const pinA = parseInt(match[1]);
-        const pinB = parseInt(match[2]);
+    const match = response.match(/PIN_A:(\d+),PIN_B:(\d+)/);
+    if (match) {
+      const pinA = parseInt(match[1]); // ИСПРАВЛЕНО: берем строго первую подгруппу регулярки
+      const pinB = parseInt(match[2]); // ИСПРАВЛЕНО: берем строго вторую подгруппу регулярки
 
-        // Фильтр удержания пальца
-        if (pinA === lastRegisteredPair.value.pinA && pinB === lastRegisteredPair.value.pinB) {
-          console.warn(`🛑 [Защита удержания]: Дубликат пинов [${pinA}, ${pinB}]. Повтор замера.`);
-          activeTimeoutId = setTimeout(() => startPollCycle(), 100);
-          return;
-        }
-
-        lastRegisteredPair.value = { pinA, pinB };
-        
-        store.config.matrixMap.push({
-          keyIndex: pollingIndex.value,
-          pinA: pinA,
-          pinB: pinB
-        });
-
-        pollingIndex.value++;
-        isDelaying.value = true;
-
-        // Разумная пауза 400мс
-        activeTimeoutId = setTimeout(() => {
-          startPollCycle();
-        }, 400);
-
-      } else {
-        startPollCycle();
+      if (pinA === lastRegisteredPair.value.pinA && pinB === lastRegisteredPair.value.pinB) {
+        console.warn(`🛑 [Защита удержания]: Повтор замера.`);
+        activeTimeoutId = setTimeout(() => startPollCycle(), 100);
+        return;
       }
+
+      lastRegisteredPair.value = { pinA, pinB };
+      store.config.matrixMap.push({ keyIndex: pollingIndex.value, pinA, pinB });
+
+      pollingIndex.value++;
+      isDelaying.value = true;
+
+      activeTimeoutId = setTimeout(() => {
+        startPollCycle();
+      }, 400);
+    } else {
+      startPollCycle(); // Если прилетел мусор — перезапускаем такт
     }
+
   } catch (err) {
-    console.error('❌ Критическая ошибка потока чтения UART:', err);
-    isPortStalled.value = true;
+    // =========================================================================
+    // АВТО-РЕАНИМАЦИЯ: Сюда мы падаем мгновенно при аппаратном сбросе USB в Linux
+    // =========================================================================
+    console.error('🚨 [Сбой USB]: Зафиксирован тихий отвал порта:', err.message);
     clearWatchdog();
+    isPortStalled.value = true;
+    isListening.value = false;
+
+    // Вместо зависания — автоматически запускаем горячее переподключение!
+    console.log('🔄 [Авто-восстановление]: Попытка бесшовного перезапуска сессии UART...');
+    
+    // Делаем паузу 500мс, чтобы Linux успел создать новый /dev/ttyACM0
+    setTimeout(async () => {
+      await reconnectPort();
+    }, 500);
   }
 };
+
 
 // Функция удаления последнего замера (Откат на 1 кнопку назад)
 const stepBack = () => {
