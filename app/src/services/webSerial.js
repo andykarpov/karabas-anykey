@@ -5,19 +5,28 @@ export class WebSerialService {
     this.writer = null;
   }
 
+  // Геттер проверки физического состояния порта
+  get isPortOpen() {
+    return this.port && this.port.readable && this.port.writable;
+  }
+
   async connect() {
     try {
+      // Если порт уже открыт, сначала корректно закрываем его
+      if (this.isPortOpen) {
+        await this.disconnect();
+      }
+
       this.port = await navigator.serial.requestPort();
       await this.port.open({ baudRate: 115200 });
-      
       this.writer = this.port.writable.getWriter();
+      
       const textDecoder = new TextDecoderStream();
       this.port.readable.pipeTo(textDecoder.writable);
       this.reader = textDecoder.readable.getReader();
-      
       return true;
     } catch (error) {
-      console.error("WebSerial connection failed:", error);
+      console.error("WebSerial failed:", error);
       return false;
     }
   }
@@ -36,8 +45,23 @@ export class WebSerialService {
   }
 
   async disconnect() {
-    if (this.reader) await this.reader.cancel();
-    if (this.writer) this.writer.releaseLock();
-    if (this.port) await this.port.close();
+    try {
+      if (this.reader) {
+        await this.reader.cancel();
+        this.reader.releaseLock();
+      }
+      if (this.writer) {
+        this.writer.releaseLock();
+      }
+      if (this.port) {
+        await this.port.close();
+      }
+    } catch (e) {
+      console.error("Error during disconnect:", e);
+    } finally {
+      this.port = null;
+      this.reader = null;
+      this.writer = null;
+    }
   }
 }
