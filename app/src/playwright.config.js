@@ -7,6 +7,8 @@ export default defineConfig({
     baseURL: 'http://localhost:5173', // Локальный сервер Vite
     headless: true, // Включаем headless-режим для терминала Linux
     viewport: { width: 1280, height: 720 },
+    locale: 'ru-RU',
+    timezoneId: 'Europe/Kyiv',
   },
   webServer: {
     command: 'npm run dev',

@@ -3,15 +3,25 @@
     <header class="max-w-6xxl w-full mx-auto mb-8">
       <div class="flex items-center justify-between mb-4">
         <h1 class="text-2xl font-bold text-indigo-400 flex items-center gap-2 cursor-pointer" @click="resetToHome">
-          <BaseIcon name="settings" className="w-7 h-7" /> Keyboard Matrix Wizard
+          <BaseIcon name="settings" className="w-7 h-7" /> {{ store.$t.title }}
         </h1>
-        <button 
-          v-if="store.currentStep > 1 || (store.config.modelName && store.config.modelName !== ' ')" 
-          @click="resetToHome" 
-          class="text-xs bg-gray-800 hover:bg-gray-700 px-3 py-1.5 rounded-lg border border-gray-700 text-gray-400 transition-colors"
-        >
-          На главную
-        </button>
+        <div class="flex items-center gap-3">
+          <!-- КНОПКА ПЕРЕКЛЮЧЕНИЯ ЯЗЫКА -->
+          <button 
+            @click="store.toggleLocale" 
+            class="text-xs bg-gray-800 hover:bg-gray-700 px-3 py-1.5 rounded-lg border border-gray-700 font-mono font-bold uppercase transition-colors"
+          >
+            🌐 {{ store.currentLocale }}
+          </button>
+
+          <button 
+            v-if="store.currentStep > 1 || (store.config.modelName && store.config.modelName !== ' ')" 
+            @click="resetToHome" 
+            class="text-xs bg-gray-800 hover:bg-gray-700 px-3 py-1.5 rounded-lg border border-gray-700 text-gray-400 transition-colors"
+          >
+            {{ store.$t.buttons.backToMain }}
+          </button>
+        </div>
       </div>
 
       <WizardStepper />
@@ -24,22 +34,22 @@
         <!-- Левая панель -->
         <div class="bg-gray-900/40 p-6 rounded-xl border border-gray-800 flex flex-col justify-between items-start space-y-4">
           <div>
-            <h2 class="text-xl font-bold text-white mb-2">Создать новую конфигурацию</h2>
+            <h2 class="text-xl font-bold text-white mb-2">{{ store.$t.main.createTitle }}</h2>
             <p class="text-sm text-gray-400 leading-relaxed">
-              Пошаговый мастер настройки поможет вам задать форму клавиатуры, дать имена кнопкам, интерактивно опросить 26-пиновый шлейф на RP2040 и распределить макросы по слоям.
+              {{ store.$t.main.createDesc }}
             </p>
           </div>
           <button @click="startFreshWizard" class="w-full sm:w-auto px-6 py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-lg shadow-lg flex items-center justify-center gap-2 transition-colors">
-            Запустить Визард <BaseIcon name="arrow-right" className="w-4 h-4" />
+            {{ store.$t.buttons.startWizard }} <BaseIcon name="arrow-right" className="w-4 h-4" />
           </button>
         </div>
 
         <!-- Правая панель -->
         <div class="bg-gray-900/40 p-6 rounded-xl border border-gray-800 flex flex-col justify-between space-y-4">
           <div>
-            <h2 class="text-xl font-bold text-white mb-2">Быстрая загрузка JSON</h2>
+            <h2 class="text-xl font-bold text-white mb-2">{{ store.$t.main.quickUploadTitle }}</h2>
             <p class="text-sm text-gray-400 leading-relaxed mb-4">
-              Уже есть файл конфигурации? Загрузите его напрямую в микроконтроллер в один клик без повторного прохождения шагов и опроса матрицы.
+              {{ store.$t.main.quickUploadDesc }}
             </p>
           </div>
           
@@ -58,10 +68,10 @@
 
     <footer v-if="store.config.modelName && store.config.modelName !== ' '" class="max-w-6xxl w-full mx-auto mt-6 flex justify-between">
       <button @click="store.prevStep" :disabled="store.currentStep === 1" class="px-6 py-2 bg-gray-700 rounded-lg hover:bg-gray-600 disabled:opacity-50 flex items-center gap-2">
-        <BaseIcon name="arrow-left" className="w-4 h-4" /> Назад
+        <BaseIcon name="arrow-left" className="w-4 h-4" /> {{ store.$t.buttons.back }}
       </button>
       <button @click="handleNext" :disabled="!store.isStepValid || store.currentStep === 5" class="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-500 disabled:opacity-50 flex items-center gap-2">
-        Вперед <BaseIcon name="arrow-right" className="w-4 h-4" />
+        {{ store.$t.buttons.next }} <BaseIcon name="arrow-right" className="w-4 h-4" />
       </button>
     </footer>
   </div>

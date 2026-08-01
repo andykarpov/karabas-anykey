@@ -43,7 +43,12 @@ export default defineConfig(({ mode }) => {
       environment: 'jsdom',
       alias: {
         '@/': fileURLToPath(new URL('./src', import.meta.url))
-      }
+      },
+      exclude: [
+        '**/tests/e2e/**',
+        '**/node_modules/**',
+        '**/dist/**'
+      ]
     }
   };
 });

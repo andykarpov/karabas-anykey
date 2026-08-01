@@ -3,7 +3,7 @@
     <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
       <div>
         <p class="text-sm text-gray-400 mt-1">
-          Настройте базовые клавиши и их альтернативные действия при зажатой кнопке FN.
+          {{ store.$t.mapping.title }}
         </p>
       </div>
 
@@ -13,13 +13,13 @@
           @click="activeLayer = 'base'"
           :class="['px-4 py-1.5 rounded font-medium text-xs transition-colors', activeLayer === 'base' ? 'bg-indigo-600 text-white' : 'text-gray-400 hover:text-gray-200']"
         >
-          Основной слой
+          {{ store.$t.mapping.layers.base }}
         </button>
         <button 
           @click="activeLayer = 'fn'"
           :class="['px-4 py-1.5 rounded font-medium text-xs transition-colors', activeLayer === 'fn' ? 'bg-indigo-600 text-white' : 'text-gray-400 hover:text-gray-200']"
         >
-          Слой FN (Альтернативный)
+          {{ store.$t.mapping.layers.fn }}
         </button>
       </div>
     </div>
@@ -52,12 +52,12 @@
 
     <!-- Памятка для пользователя -->
     <div class="p-3 bg-gray-900/60 rounded-lg text-xs text-gray-400 flex items-start gap-2 border border-gray-800">
-      <span class="text-amber-400 font-bold">💡 Подсказка:</span>
+      <span class="text-amber-400 font-bold">💡 {{ store.$t.main.hint }}</span>
       <p v-if="activeLayer === 'base'">
-        Чтобы активировать альтернативный слой, назначьте хотя бы одной кнопке макрос <span class="text-amber-300 font-mono">FN</span>.
+        <span v-html="store.$t.mapping.baseHint"></span>
       </p>
       <p v-else>
-        Значение <span class="text-gray-300 font-mono">NONE</span> означает, что при зажатой FN кнопка сохранит свое базовое поведение или будет игнорироваться.
+        <span v-html="store.$t.mapping.fnHint"></span>
       </p>
     </div>
   </div>

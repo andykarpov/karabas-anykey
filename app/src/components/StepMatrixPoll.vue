@@ -4,32 +4,32 @@
     <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-gray-700 pb-4">
       <div>
         <p class="text-sm text-gray-400 mt-1">
-          Последовательно нажимайте клавиши. При зависании используйте кнопку восстановления.
+          {{ store.$t.polling.title }}
         </p>
       </div>
 
       <!-- Индикатор и кнопка сброса порта -->
       <div v-if="isConnected" class="flex flex-col sm:flex-row items-start sm:items-center gap-3">
         <div class="text-sm font-medium">
-          Линия связи: 
-          <span v-if="!isPortStalled" class="text-emerald-400 font-bold">● Подключено</span>
-          <span v-else class="text-red-500 font-bold animate-pulse">● Ошибка (Нет ответа)</span>
+          {{ store.$t.polling.status.title }} 
+          <span v-if="!isPortStalled" class="text-emerald-400 font-bold">● {{ store.$t.polling.status.connected }} </span>
+          <span v-else class="text-red-500 font-bold animate-pulse">● {{ store.$t.polling.status.disconnected }} </span>
         </div>
         
         <button 
           @click="reconnectPort" 
           class="px-4 py-2 bg-amber-600 hover:bg-amber-500 border border-amber-700 text-white rounded-xl text-xs font-bold flex items-center gap-2 transition-all shadow-md cursor-pointer"
         >
-          🔄 Восстановить соединение
+          🔄 {{ store.$t.buttons.reconnect }} 
         </button>
       </div>
     </div>
     
     <!-- Экран первичного подключения -->
     <div v-if="!isConnected" class="flex flex-col items-center justify-center p-12 border-2 border-dashed border-gray-700 rounded-2xl bg-gray-900/20">
-      <p class="mb-4 text-gray-400 text-sm text-center">Подключите контроллер через USB и нажмите кнопку ниже для сопряжения.</p>
+      <p class="mb-4 text-gray-400 text-sm text-center">{{ store.$t.polling.connect}} </p>
       <button @click="connectDevice" class="px-6 py-3 bg-emerald-600 text-white font-bold rounded-xl hover:bg-emerald-500 transition-all cursor-pointer shadow-lg">
-        Подключить контроллер
+        {{ store.$t.buttons.connect }} 
       </button>
     </div>
 
@@ -39,42 +39,41 @@
         <!-- Анимированная полоса задержки -->
         <div v-if="isDelaying" class="absolute bottom-0 left-0 h-1 bg-indigo-500 w-full opacity-70"></div>
 
-        <p class="text-xs uppercase tracking-wider text-indigo-400 font-bold">Нажмите клавишу:</p>
+        <p class="text-xs uppercase tracking-wider text-indigo-400 font-bold">{{ store.$t.polling.pressKey }}</p>
         <h3 class="text-5xl font-black text-white my-3 tracking-wide">
           <span class="bg-gray-900 px-4 py-1.5 rounded-xl border border-gray-800 shadow-md font-mono">{{ currentTargetKeyName }}</span>
         </h3>
-        <p class="text-xs text-gray-400 font-medium">Прогресс: {{ pollingIndex }} из {{ store.config.totalKeys }}</p>
+        <p class="text-xs text-gray-400 font-medium">{{ store.$t.polling.progress }} {{ pollingIndex }} {{ store.$t.polling.from }} {{ store.config.totalKeys }}</p>
         
         <!-- Оповещение от Сторожевого Таймера -->
         <div v-if="isPortStalled" class="mt-4 p-3 bg-red-950/40 border border-red-500/30 rounded-xl text-xs text-red-300 font-semibold leading-relaxed">
-          ⚠ Контроллер не отвечает более 10 секунд. Попробуйте нажать клавишу еще раз. 
-          Если плата зависла из-за наводки статики, нажмите оранжевую кнопку «Восстановить соединение» выше.
+          ⚠ {{ store.$t.polling.watchdog }}
         </div>
       </div>
 
       <!-- Кнопка удаления последнего шага (Откат) -->
       <div class="flex justify-between items-center">
-        <span class="text-xs text-gray-500 font-mono">История опроса матрицы:</span>
+        <span class="text-xs text-gray-500 font-mono">{{ store.$t.polling.pollHistory }}</span>
         <button 
           v-if="pollingIndex > 0"
           @click="stepBack"
           class="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-amber-400 rounded-lg text-xs font-bold flex items-center gap-1 transition-all cursor-pointer"
         >
-          ⏪ Отменить последнее нажатие
+          ⏪ {{ store.$t.buttons.revertLastPress }}
         </button>
       </div>
 
       <!-- Лог сопоставления пинов -->
       <div class="bg-gray-950 p-4 rounded-xl border border-gray-800 max-h-56 overflow-y-auto font-mono text-xs space-y-1 shadow-inner">
         <div v-for="(log, idx) in store.config.matrixMap" :key="idx" class="text-emerald-400 flex items-center justify-between border-b border-gray-900/60 pb-1">
-          <span>✓ Клавиша <strong class="text-white">[{{ store.config.hidLayers.base[log.keyIndex].replace('KEY_', '') }}]</strong> успешно связана с пинами шлейфа: [{{ log.pinA }}] и [{{ log.pinB }}]</span>
+          <span>✓ {{ store.$t.polling.log.key }} <strong class="text-white">[{{ store.config.hidLayers.base[log.keyIndex].replace('KEY_', '') }}]</strong> {{ store.$t.polling.log.assigned }} [{{ log.pinA }}] {{ store.$t.polling.log.and }} [{{ log.pinB }}]</span>
           <span class="text-[10px] text-gray-600 font-bold">#{{ idx + 1 }}</span>
         </div>
         <div v-if="isListening && !isPortStalled && !isDelaying" class="text-amber-400 animate-pulse flex items-center gap-1.5 py-1">
-          <span class="inline-block w-2 h-2 rounded-full bg-amber-400"></span> Ожидание физического замыкания контактов на макете...
+          <span class="inline-block w-2 h-2 rounded-full bg-amber-400"></span> {{ store.$t.polling.log.wait }}
         </div>
         <div v-if="isDelaying" class="text-indigo-400 italic py-1">
-          ⏳ Пауза... Перенесите палец на следующую позицию
+          ⏳ {{ store.$t.polling.log.pause }}
         </div>
       </div>
     </div>
@@ -101,7 +100,7 @@ let watchdogTimerId = null;
 
 const currentTargetKeyName = computed(() => {
   const hidCode = store.config.hidLayers.base[pollingIndex.value];
-  return hidCode ? hidCode.replace('KEY_', '') : 'Опрос завершен';
+  return hidCode ? hidCode.replace('KEY_', '') : store.$t.polling.log.finish;
 });
 
 // Запуск Сторожевого Таймера на 10 секунд
@@ -156,7 +155,7 @@ const reconnectPort = async () => {
     // Бесшовно продолжаем опрос
     startPollCycle();
   } else {
-    alert('Не удалось переподключить порт. Передерните USB-кабель из разъема клавиатуры.');
+    alert(store.$t.alerts.reconnectError);
   }
 };
 
@@ -186,7 +185,7 @@ const startPollCycle = async () => {
     
     // Если response === null, значит поток чтения закрылся со стороны ОС
     if (response === null) {
-      throw new Error("Поток чтения принудительно закрыт операционной системой (USB Reset).");
+      throw new Error(store.$t.alerts.serialError);
     }
 
     clearWatchdog();

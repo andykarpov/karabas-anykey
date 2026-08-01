@@ -1,24 +1,23 @@
 <template>
   <div class="space-y-6">
-    <h2 class="text-xl font-semibold text-indigo-300">Шаг 5: Анализ матрицы и Публикация</h2>
 
     <!-- Результат автоматического выявления -->
     <div v-if="store.autoDetectedMatrix" class="p-4 bg-gray-900 rounded-lg space-y-2 border border-gray-700 text-sm font-mono">
-      <h4 class="text-indigo-400 font-bold">📊 Анализ шлейфа завершен:</h4>
-      <p>Выявлено рядов: {{ store.autoDetectedMatrix.rowsDetectedCount }} (Пины: {{ store.autoDetectedMatrix.rowPins.join(', ') }})</p>
-      <p>Выявлено колонок: {{ store.autoDetectedMatrix.colsDetectedCount }} (Пины: {{ store.autoDetectedMatrix.colPins.join(', ') }})</p>
+      <h4 class="text-indigo-400 font-bold">📊 {{ store.$t.finish.title }}</h4>
+      <p>{{ store.$t.finish.rows }} {{ store.autoDetectedMatrix.rowsDetectedCount }} ({{ store.$t.finish.pins }} {{ store.autoDetectedMatrix.rowPins.join(', ') }})</p>
+      <p>{{ store.$t.finish.cols }} {{ store.autoDetectedMatrix.colsDetectedCount }} ({{ store.$t.finish.pins }} {{ store.autoDetectedMatrix.colPins.join(', ') }})</p>
     </div>
 
     <!-- Блок действий -->
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
       <button @click="applyLocallyToController" class="p-4 bg-emerald-600 text-white rounded-lg font-bold hover:bg-emerald-500 text-xs">
-        Прошить в память контроллера
+        {{ store.$t.buttons.upload }}
       </button>
       <button @click="downloadJsonFile" class="p-4 bg-indigo-900/40 border border-indigo-500 text-indigo-300 rounded-lg font-bold hover:bg-indigo-900/60 text-xs">
-        Скачать готовый JSON-файл
+        {{ store.$t.buttons.download }}
       </button>
       <button @click="shareConfig" :disabled="!store.githubUser" class="p-4 bg-gray-800 text-gray-400 rounded-lg font-bold text-xs disabled:opacity-30">
-        Поделиться в Community API
+        {{ store.$t.buttons.share }}
       </button>
     </div>
   </div>
@@ -35,9 +34,9 @@ const applyLocallyToController = async () => {
   try {
     const finalData = store.buildFinalOutput();
     await serial.uploadConfig(finalData);
-    alert('🎉 Конфигурация успешно прошита в LittleFS память RP2040!');
+    alert(store.$t.alerts.uploadSuccess);
   } catch (error) {
-    alert('🛑 Ошибка прошивки: ' + error.message);
+    alert(store.$t.alerts.uploadError + error.message);
   } finally {
     serial.disconnect();
   }
@@ -60,7 +59,7 @@ const shareConfig = async () => {
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${store.githubUser?.token}` },
       body: JSON.stringify(finalData)
     });
-    if (response.ok) alert('Конфигурация успешно сохранена в API!');
+    if (response.ok) alert(store.$t.alerts.sharedSuccess);
   } catch (error) { console.error(error); }
 };
 

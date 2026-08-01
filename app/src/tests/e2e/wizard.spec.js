@@ -180,7 +180,7 @@ test.describe('Тестирование WebSerial опроса шлейфа че
     await expect(logEntry).toBeVisible({ timeout: 5000 });
     
     // Ждем автоматического перехода на Финал (Шаг 5)
-    await expect(page.locator('text=Анализ матрицы и Публикация')).toBeVisible({ timeout: 6000 });
+    await expect(page.locator('text=Анализ топологии и публикация')).toBeVisible({ timeout: 6000 });
     await expect(page.locator('text=Выявлено рядов: 1')).toBeVisible();
   });
 

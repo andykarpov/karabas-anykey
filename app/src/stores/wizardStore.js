@@ -1,19 +1,48 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { ConfigParserService } from '../services/configParser';
+import ru from '../locales/ru';
+import en from '../locales/en';
 
 export const useWizardStore = defineStore('wizard', () => {
 
   const currentStep = ref(1);
 
+  const locales = { ru, en };
+
+  const detectInitialLocale = () => {
+    // Защита для Node/Vitest сред тестирования, где navigator может быть частично не определен
+    if (typeof navigator === 'undefined' || !navigator.language) {
+      return 'en';
+    }
+    
+    const browserLang = navigator.language.toLowerCase();
+    
+    // Если язык браузера начинается с "ru" (ru, ru-RU, ru-BY и т.д.), включаем русский
+    if (browserLang.startsWith('ru')) {
+      return 'ru';
+    }
+    
+    // Во всех остальных случаях возвращаем дефолтный английский
+    return 'en';
+  };
+
+  const currentLocale = ref(detectInitialLocale());
+
+  const $t = computed(() => locales[currentLocale.value] || locales['en']);
+
+  const toggleLocale = () => {
+    currentLocale.value = currentLocale.value === 'ru' ? 'en' : 'ru';
+  };
+
   // Справочник всех шагов приложения
-  const stepsDictionary = [
-    { id: 1, title: 'Параметры', desc: 'Основные параметры модели' },
-    { id: 2, title: 'Матрица', desc: 'Конфигурация рядов клавиатуры' },
-    { id: 3, title: 'Маппинг', desc: 'Назначение USB HID кодов и слоев FN' },
-    { id: 4, title: 'Опрос', desc: 'Интерактивный опрос шлейфа контроллера' },
-    { id: 5, title: 'Финиш', desc: 'Анализ топологии и публикация сборки' }
-  ];
+  const stepsDictionary = computed(() => [
+    { id: 1, title: $t.value.steps.step1.title, desc: $t.value.steps.step1.desc },
+    { id: 2, title: $t.value.steps.step2.title, desc: $t.value.steps.step2.desc },
+    { id: 3, title: $t.value.steps.step3.title, desc: $t.value.steps.step3.desc },
+    { id: 4, title: $t.value.steps.step4.title, desc: $t.value.steps.step4.desc },
+    { id: 5, title: $t.value.steps.step5.title, desc: $t.value.steps.step5.desc }
+  ]);
 
   // Геттер: возвращает объект текущего шага
   const currentStepData = computed(() => {
@@ -21,7 +50,10 @@ export const useWizardStore = defineStore('wizard', () => {
   });
 
   // Геттер: возвращает только текстовое название текущего шага
-  const currentStepTitle = computed(() => currentStepData.value.desc);
+  const currentStepTitle = computed(() => {
+    const stepKey = `step${currentStep.value}`;
+    return $t.value.steps[stepKey]?.desc || '';
+  });
 
   const config = ref({
     modelName: '',
@@ -121,6 +153,10 @@ export const useWizardStore = defineStore('wizard', () => {
 
   return {
     currentStep,
+    currentLocale,
+    $t,
+    toggleLocale,
+    detectInitialLocale,
     stepsDictionary,
     currentStepData,
     currentStepTitle,

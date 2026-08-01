@@ -76,7 +76,7 @@
     <!-- подзаголовок с описанием -->
     <div class="text-sm text-gray-400 flex items-center gap-2 font-medium bg-gray-950/30 p-3 rounded-lg border border-gray-800/40 animate-fade-in">
       <span class="text-indigo-400 font-mono text-xs px-2 py-0.5 bg-gray-900 border border-gray-800 rounded shadow-inner">
-        ЭТАП {{ store.currentStep }}
+        {{ store.$t.main.step }} {{ store.currentStep }}
       </span>
       <span class="text-gray-600">—</span>
       <span class="text-gray-200 font-semibold tracking-wide">{{ store.currentStepTitle }}</span>

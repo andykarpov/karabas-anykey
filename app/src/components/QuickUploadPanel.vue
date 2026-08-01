@@ -29,7 +29,7 @@
 
       <!-- Текстовая информация -->
       <div class="text-xs text-gray-300 font-medium mb-3 max-w-[250px] break-words">
-        {{ selectedFileName || 'Перетащите готовый файл конфигурации .json в эту область' }}
+        {{ selectedFileName || store.$t.quickUpload.dragTitle }}
       </div>
 
       <!-- ЯВНАЯ КНОПКА ВЫБОРА (для тех, кто не пользуется Drag&Drop) -->
@@ -38,14 +38,14 @@
         @click.stop="triggerFileSelect"
         class="px-4 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded text-[11px] font-semibold text-gray-200 transition-colors cursor-pointer"
       >
-        {{ parsedConfig ? 'Выбрать другой файл' : 'Обзор файлов...' }}
+        {{ parsedConfig ? store.$t.buttons.anotherFile : store.$t.buttons.chooseFile }}
       </button>
     </div>
 
     <!-- Информационная плашка об успешном парсинге -->
     <div v-if="parsedConfig" class="p-2.5 bg-emerald-950/20 border border-emerald-500/30 rounded-lg text-[11px] text-emerald-400 font-mono">
-      <div>✓ Валидный конфиг: <span class="font-bold text-white">{{ parsedConfig.modelName }}</span></div>
-      <div>✓ Кнопок для прошивки: <span class="font-bold text-white">{{ parsedConfig.totalKeys }}</span></div>
+      <div>✓ {{ store.$t.quickUpload.parsedModelTitle }} <span class="font-bold text-white">{{ parsedConfig.modelName }}</span></div>
+      <div>✓ {{ store.$t.quickUpload.parsedKeysTitle }} <span class="font-bold text-white">{{ parsedConfig.totalKeys }}</span></div>
     </div>
 
     <!-- ДВЕ КНОПКИ ДЕЙСТВИЯ ПОСЛЕ ЗАГРУЗКИ КОНФИГА -->
@@ -55,7 +55,7 @@
         @click="editLoadedConfiguration" 
         class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer"
       >
-        ✏ Изменить раскладку
+        ✏ {{ store.$t.buttons.changeLayout }}
       </button>
 
       <!-- Кнопка 2: Отправка команды в контроллер RP2040 -->
@@ -67,7 +67,7 @@
         <!-- Вращающийся спиннер во время загрузки, иначе просто галочка -->
         <div v-if="isUploading" class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
         <BaseIcon v-else name="check" className="w-4 h-4" />
-        <span>{{ isUploading ? 'Запись во Flash память клавиатуры...' : 'Прошить напрямую в контроллер' }}</span>
+        <span>{{ isUploading ? store.$t.quickUpload.uploadingProgressTitle : store.$t.quickUpload.uploadProgressTitle }}</span>
       </button>
     </div>
 
@@ -113,7 +113,7 @@ const handleFileDrop = (event) => {
     if (files[0].name.endsWith('.json') || files[0].type === "application/json") {
       processFile(files[0]);
     } else {
-      alert("Пожалуйста, сбросьте файл в формате .json");
+      alert(store.$t.alerts.jsonConfigRequired);
     }
   }
 };
@@ -127,7 +127,7 @@ const processFile = (file) => {
     const json = JSON.parse(e.target.result);
     parsedConfig.value = ConfigParserService.validateAndRepair(json);    
   } catch (err) {
-    alert(`Ошибка: ${err.message}`);
+    alert(`${store.$t.alerts.generalError} ${err.message}`);
     parsedConfig.value = null;
   }
 };
@@ -148,10 +148,10 @@ const uploadDirectlyToController = async () => {
   try {
     await serial.uploadConfig(parsedConfig.value);    
     store.config = { ...parsedConfig.value };
-    alert("Конфигурация успешно записана во внутреннюю память Flash!");
+    alert(store.$t.alerts.uploadSuccess);
     store.currentStep = 5; // На шаг финала
   } catch (err) {
-    alert(`Ошибка прошивки: ${err.message}`);
+    alert(`${store.$t.alerts.uploadError} ${err.message}`);
   } finally {
     isUploading.value = false;
     serial.disconnect();
