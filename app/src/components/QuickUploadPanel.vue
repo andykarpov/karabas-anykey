@@ -43,7 +43,7 @@
     </div>
 
     <!-- Информационная плашка об успешном парсинге -->
-    <div v-if="parsedConfig" class="p-2.5 bg-emerald-950/20 border border-emerald-500/30 rounded-lg text-[11px] text-emerald-400 font-mono">
+    <div v-if="parsedConfig" class="p-2.5 bg-emerald-950/20 border border-emerald-500/30 rounded-lg text-emerald-400">
       <div>✓ {{ store.$t.quickUpload.parsedModelTitle }} <span class="font-bold text-white">{{ parsedConfig.modelName }}</span></div>
       <div>✓ {{ store.$t.quickUpload.parsedKeysTitle }} <span class="font-bold text-white">{{ parsedConfig.totalKeys }}</span></div>
     </div>
@@ -53,16 +53,17 @@
       <!-- Кнопка 1: Перейти к редактированию раскладки -->
       <button 
         @click="editLoadedConfiguration" 
-        class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer"
+        class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-lg flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer"
       >
-        ✏ {{ store.$t.buttons.changeLayout }}
+        <BaseIcon name="settings" className="w-4 h-4" />
+        {{ store.$t.buttons.changeLayout }}
       </button>
 
       <!-- Кнопка 2: Отправка команды в контроллер RP2040 -->
       <button 
         @click="uploadDirectlyToController" 
         :disabled="!parsedConfig || isUploading"
-        class="w-full py-3 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-30 disabled:cursor-not-allowed text-white font-bold rounded-lg text-xs flex items-center justify-center gap-2 shadow-lg transition-all"
+        class="w-full py-3 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-30 disabled:cursor-not-allowed text-white font-bold rounded-lg flex items-center justify-center gap-2 shadow-lg transition-all"
       >
         <!-- Вращающийся спиннер во время загрузки, иначе просто галочка -->
         <div v-if="isUploading" class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>

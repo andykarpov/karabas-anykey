@@ -2,7 +2,7 @@
   <div class="space-y-6">
 
     <!-- Результат автоматического выявления -->
-    <div v-if="store.autoDetectedMatrix" class="p-4 bg-gray-900 rounded-lg space-y-2 border border-gray-700 font-mono">
+    <div v-if="store.autoDetectedMatrix" class="p-4 bg-gray-900 rounded-lg space-y-2 border border-gray-700">
       <h4 class="text-indigo-400 font-bold">📊 {{ store.$t.finish.title }}</h4>
       <p>{{ store.$t.finish.rows }} {{ store.autoDetectedMatrix.rowsDetectedCount }} ({{ store.$t.finish.pins }} {{ store.autoDetectedMatrix.rowPins.join(', ') }})</p>
       <p>{{ store.$t.finish.cols }} {{ store.autoDetectedMatrix.colsDetectedCount }} ({{ store.$t.finish.pins }} {{ store.autoDetectedMatrix.colPins.join(', ') }})</p>

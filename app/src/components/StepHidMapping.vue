@@ -28,7 +28,7 @@
     <div class="overflow-x-auto p-4 bg-gray-950 rounded-xl border border-gray-800 space-y-4">
       <div v-for="(rowKeys, rIdx) in store.config.rowLayouts" :key="rIdx" class="flex space-x-2 pb-2">
         
-        <div v-for="cIdx in rowKeys" :key="cIdx" class="p-2 bg-gray-900 border border-indigo-500/30 rounded-lg flex flex-col justify-between h-24 w-28 min-w-[112px]">
+        <div v-for="cIdx in rowKeys" :key="cIdx" class="p-2 bg-gray-900 border border-indigo-500/30 rounded-lg flex flex-col justify-between h-20 w-20 min-w-[96px]">
           <div class="flex justify-between items-center font-mono">
             <span class="text-indigo-400">#{{ getKeyIndex(rIdx, cIdx - 1) + 1 }}</span>
           </div>
@@ -78,7 +78,7 @@ const BASE_HID_CODES = [
   '1', '2', '3', '4', '5', '6', '7', '8', '9', '0',
   'ENTER', 'ESC', 'BACKSPACE', 'TAB', 'SPACE',
   'MINUS', 'EQUAL', 'LBRACKET', 'RBRACKET', 'BACKSLASH', 'SEMICOLON', 'APOSTROPHE', 'GRAVE',
-  'COMMA', 'PERIOD', 'SLASH', 'CAPS_LOCK',
+  'COMMA', 'PERIOD', 'SLASH', 'CAPS_LOCK', 'SCROLL_LOCK', 'NUM_LOCK', 'PAUSE', 'PRTSCR',
   'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12',
   'LCTRL', 'LSHIFT', 'LALT', 'LGUI', 'RCTRL', 'RSHIFT', 'RALT', 'RGUI',
   'UP', 'DOWN', 'LEFT', 'RIGHT', 'HOME', 'END', 'INS', 'DEL', 'PGUP', 'PGDN'
