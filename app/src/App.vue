@@ -50,8 +50,8 @@
         <!-- Левая панель -->
         <div class="bg-gray-900/40 p-6 rounded-xl border border-gray-800 flex flex-col justify-between items-start space-y-4">
           <div>
-            <h2 class="text-xl font-bold text-white mb-2">{{ store.$t.main.createTitle }}</h2>
-            <p class="text-sm text-gray-400 leading-relaxed">
+            <h2 class="text-xl font-bold text-white mb-4">{{ store.$t.main.createTitle }}</h2>
+            <p class="text-gray-200 leading-relaxed">
               {{ store.$t.main.createDesc }}
             </p>
           </div>
@@ -63,8 +63,8 @@
         <!-- Правая панель -->
         <div class="bg-gray-900/40 p-6 rounded-xl border border-gray-800 flex flex-col justify-between space-y-4">
           <div>
-            <h2 class="text-xl font-bold text-white mb-2">{{ store.$t.main.quickUploadTitle }}</h2>
-            <p class="text-sm text-gray-400 leading-relaxed mb-4">
+            <h2 class="text-xl font-bold text-white mb-4">{{ store.$t.main.quickUploadTitle }}</h2>
+            <p class="text-gray-200 leading-relaxed mb-4">
               {{ store.$t.main.quickUploadDesc }}
             </p>
           </div>

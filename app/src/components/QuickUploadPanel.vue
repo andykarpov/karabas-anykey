@@ -28,7 +28,7 @@
       />
 
       <!-- Текстовая информация -->
-      <div class="text-xs text-gray-300 font-medium mb-3 max-w-[250px] break-words">
+      <div class="text-gray-200 font-medium mb-3 max-w-[250px] break-words">
         {{ selectedFileName || store.$t.quickUpload.dragTitle }}
       </div>
 
@@ -36,7 +36,7 @@
       <button 
         type="button"
         @click.stop="triggerFileSelect"
-        class="px-4 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded text-[11px] font-semibold text-gray-200 transition-colors cursor-pointer"
+        class="px-4 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded font-semibold text-gray-200 transition-colors cursor-pointer"
       >
         {{ parsedConfig ? store.$t.buttons.anotherFile : store.$t.buttons.chooseFile }}
       </button>

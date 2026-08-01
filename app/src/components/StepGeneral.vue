@@ -2,14 +2,14 @@
   <div class="space-y-6">
     <!-- Заголовок шага -->
     <div>
-      <p class="text-sm text-gray-400 mt-1">
+      <p class="text-gray-200 mt-1">
         {{ store.$t.general.sub }}
       </p>
     </div>
 
     <!-- Поле ввода: Название модели -->
     <div class="flex flex-col space-y-2">
-      <label class="text-sm font-medium text-gray-300">{{ store.$t.general.modelLabel }}</label>
+      <label class="font-medium text-gray-300">{{ store.$t.general.modelLabel }}</label>
       <input 
         v-model="store.config.modelName" 
         type="text" 
@@ -20,7 +20,7 @@
 
     <!-- Поле ввода: Общее количество клавиш -->
     <div class="flex flex-col space-y-2">
-      <label class="text-sm font-medium text-gray-300">{{ store.$t.general.keysLabel }}</label>
+      <label class="font-medium text-gray-300">{{ store.$t.general.keysLabel }}</label>
       <input 
         v-model.number="store.config.totalKeys" 
         type="number" 
@@ -31,7 +31,7 @@
     </div>
 
     <!-- Информационная подсказка -->
-    <div class="p-3.5 bg-indigo-950/20 border border-indigo-500/20 rounded-lg text-xs text-indigo-300 flex items-start gap-2">
+    <div class="p-3.5 bg-indigo-950/20 border border-indigo-500/20 rounded-lg text-indigo-300 flex items-start gap-2">
       <span class="font-bold">{{ store.$t.general.noteTitle }}</span>
       <p>
         {{ store.$t.general.noteText }}

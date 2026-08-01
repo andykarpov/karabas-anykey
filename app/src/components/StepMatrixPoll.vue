@@ -1,16 +1,16 @@
 <template>
   <div class="space-y-6">
     <!-- Шапка шага с индикатором статуса и кнопкой реанимации -->
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-gray-700 pb-4">
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
       <div>
-        <p class="text-sm text-gray-400 mt-1">
+        <p class="text-gray-200 mt-1">
           {{ store.$t.polling.title }}
         </p>
       </div>
 
       <!-- Индикатор и кнопка сброса порта -->
       <div v-if="isConnected" class="flex flex-col sm:flex-row items-start sm:items-center gap-3">
-        <div class="text-sm font-medium">
+        <div class="font-medium">
           {{ store.$t.polling.status.title }} 
           <span v-if="!isPortStalled" class="text-emerald-400 font-bold">● {{ store.$t.polling.status.connected }} </span>
           <span v-else class="text-red-500 font-bold animate-pulse">● {{ store.$t.polling.status.disconnected }} </span>
@@ -18,16 +18,16 @@
         
         <button 
           @click="reconnectPort" 
-          class="px-4 py-2 bg-amber-600 hover:bg-amber-500 border border-amber-700 text-white rounded-xl text-xs font-bold flex items-center gap-2 transition-all shadow-md cursor-pointer"
+          class="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 border border-amber-700 text-white rounded-lg font-bold flex items-center gap-2 transition-all shadow-md cursor-pointer"
         >
-          🔄 {{ store.$t.buttons.reconnect }} 
+          {{ store.$t.buttons.reconnect }} 
         </button>
       </div>
     </div>
     
     <!-- Экран первичного подключения -->
     <div v-if="!isConnected" class="flex flex-col items-center justify-center p-12 border-2 border-dashed border-gray-700 rounded-2xl bg-gray-900/20">
-      <p class="mb-4 text-gray-400 text-sm text-center">{{ store.$t.polling.connect}} </p>
+      <p class="mb-4 text-gray-200 text-center">{{ store.$t.polling.connect}} </p>
       <button @click="connectDevice" class="px-6 py-3 bg-emerald-600 text-white font-bold rounded-xl hover:bg-emerald-500 transition-all cursor-pointer shadow-lg">
         {{ store.$t.buttons.connect }} 
       </button>
@@ -39,32 +39,32 @@
         <!-- Анимированная полоса задержки -->
         <div v-if="isDelaying" class="absolute bottom-0 left-0 h-1 bg-indigo-500 w-full opacity-70"></div>
 
-        <p class="text-xs uppercase tracking-wider text-indigo-400 font-bold">{{ store.$t.polling.pressKey }}</p>
+        <p class="uppercase tracking-wider text-indigo-400 font-bold">{{ store.$t.polling.pressKey }}</p>
         <h3 class="text-5xl font-black text-white my-3 tracking-wide">
           <span class="bg-gray-900 px-4 py-1.5 rounded-xl border border-gray-800 shadow-md font-mono">{{ currentTargetKeyName }}</span>
         </h3>
-        <p class="text-xs text-gray-400 font-medium">{{ store.$t.polling.progress }} {{ pollingIndex }} {{ store.$t.polling.from }} {{ store.config.totalKeys }}</p>
+        <p class="text-gray-400 font-medium">{{ store.$t.polling.progress }} {{ pollingIndex }} {{ store.$t.polling.from }} {{ store.config.totalKeys }}</p>
         
         <!-- Оповещение от Сторожевого Таймера -->
-        <div v-if="isPortStalled" class="mt-4 p-3 bg-red-950/40 border border-red-500/30 rounded-xl text-xs text-red-300 font-semibold leading-relaxed">
+        <div v-if="isPortStalled" class="mt-4 p-3 bg-red-950/40 border border-red-500/30 rounded-xl text-red-300 font-semibold leading-relaxed">
           ⚠ {{ store.$t.polling.watchdog }}
         </div>
       </div>
 
       <!-- Кнопка удаления последнего шага (Откат) -->
       <div class="flex justify-between items-center">
-        <span class="text-xs text-gray-500 font-mono">{{ store.$t.polling.pollHistory }}</span>
+        <span class="text-gray-200">{{ store.$t.polling.pollHistory }}</span>
         <button 
           v-if="pollingIndex > 0"
           @click="stepBack"
-          class="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-amber-400 rounded-lg text-xs font-bold flex items-center gap-1 transition-all cursor-pointer"
+          class="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-amber-400 rounded-lg font-bold flex items-center gap-1 transition-all cursor-pointer"
         >
           ⏪ {{ store.$t.buttons.revertLastPress }}
         </button>
       </div>
 
       <!-- Лог сопоставления пинов -->
-      <div class="bg-gray-950 p-4 rounded-xl border border-gray-800 max-h-56 overflow-y-auto font-mono text-xs space-y-1 shadow-inner">
+      <div class="bg-gray-950 p-4 rounded-xl border border-gray-800 overflow-y-auto font-mono shadow-inner">
         <div v-for="(log, idx) in store.config.matrixMap" :key="idx" class="text-emerald-400 flex items-center justify-between border-b border-gray-900/60 pb-1">
           <span>✓ {{ store.$t.polling.log.key }} <strong class="text-white">[{{ store.config.hidLayers.base[log.keyIndex].replace('KEY_', '') }}]</strong> {{ store.$t.polling.log.assigned }} [{{ log.pinA }}] {{ store.$t.polling.log.and }} [{{ log.pinB }}]</span>
           <span class="text-[10px] text-gray-600 font-bold">#{{ idx + 1 }}</span>

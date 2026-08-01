@@ -2,7 +2,7 @@
   <div class="space-y-6">
     <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
       <div>
-        <p class="text-sm text-gray-400 mt-1">
+        <p class="text-gray-200 mt-1">
           {{ store.$t.mapping.title }}
         </p>
       </div>
@@ -11,13 +11,13 @@
       <div class="flex bg-gray-900 p-1 rounded-lg border border-gray-700 self-start">
         <button 
           @click="activeLayer = 'base'"
-          :class="['px-4 py-1.5 rounded font-medium text-xs transition-colors', activeLayer === 'base' ? 'bg-indigo-600 text-white' : 'text-gray-400 hover:text-gray-200']"
+          :class="['px-4 py-1.5 rounded font-medium transition-colors', activeLayer === 'base' ? 'bg-indigo-600 text-white' : 'text-gray-400 hover:text-gray-200']"
         >
           {{ store.$t.mapping.layers.base }}
         </button>
         <button 
           @click="activeLayer = 'fn'"
-          :class="['px-4 py-1.5 rounded font-medium text-xs transition-colors', activeLayer === 'fn' ? 'bg-indigo-600 text-white' : 'text-gray-400 hover:text-gray-200']"
+          :class="['px-4 py-1.5 rounded font-medium transition-colors', activeLayer === 'fn' ? 'bg-indigo-600 text-white' : 'text-gray-400 hover:text-gray-200']"
         >
           {{ store.$t.mapping.layers.fn }}
         </button>
@@ -29,7 +29,7 @@
       <div v-for="(rowKeys, rIdx) in store.config.rowLayouts" :key="rIdx" class="flex space-x-2 pb-2">
         
         <div v-for="cIdx in rowKeys" :key="cIdx" class="p-2 bg-gray-900 border border-indigo-500/30 rounded-lg flex flex-col justify-between h-24 w-28 min-w-[112px]">
-          <div class="flex justify-between items-center text-[9px] font-mono">
+          <div class="flex justify-between items-center font-mono">
             <span class="text-indigo-400">#{{ getKeyIndex(rIdx, cIdx - 1) + 1 }}</span>
           </div>
 
@@ -37,7 +37,7 @@
           <select 
             v-model="store.config.hidLayers[activeLayer][getKeyIndex(rIdx, cIdx - 1)]"
             :class="[
-              'w-full bg-gray-800 border rounded p-1 text-[11px] text-white focus:outline-none font-mono',
+              'w-full bg-gray-800 border rounded p-1 text-white focus:outline-none font-mono',
               store.config.hidLayers[activeLayer][getKeyIndex(rIdx, cIdx - 1)] === 'FN' ? 'border-amber-500/60 text-amber-300' : 'border-gray-700 focus:border-indigo-400'
             ]"
           >
@@ -51,7 +51,7 @@
     </div>
 
     <!-- Памятка для пользователя -->
-    <div class="p-3 bg-gray-900/60 rounded-lg text-xs text-gray-400 flex items-start gap-2 border border-gray-800">
+    <div class="p-3 bg-gray-900/60 rounded-lg text-gray-400 flex items-start gap-2 border border-gray-800">
       <span class="text-amber-400 font-bold">💡 {{ store.$t.main.hint }}</span>
       <p v-if="activeLayer === 'base'">
         <span v-html="store.$t.mapping.baseHint"></span>

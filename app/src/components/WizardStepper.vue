@@ -59,7 +59,7 @@
         <!-- короткая подпись под точкой -->
         <span 
           :class="[
-            'absolute top-14 text-xs font-bold tracking-wide transition-all duration-200 uppercase whitespace-nowrap hidden sm:block',
+            'absolute top-14 font-bold tracking-wide transition-all duration-200 uppercase whitespace-nowrap hidden sm:block',
             store.currentStep === step.id 
               ? 'text-indigo-400 font-extrabold scale-105' 
               : store.currentStep > step.id 
@@ -75,7 +75,7 @@
 
     <!-- подзаголовок с описанием -->
     <div class="text-gray-200 flex items-center gap-2 font-semibold bg-gray-950/30 p-3 rounded-lg border border-gray-800/40 animate-fade-in mt-14">
-      <span class="text-indigo-400 font-mono px-2 py-0.5 bg-gray-900 border border-gray-800 rounded shadow-inner">
+      <span class="text-indigo-400 px-2 py-0.5 bg-gray-900 border border-gray-800 rounded shadow-inner">
         {{ store.$t.main.step }} {{ store.currentStep }}
       </span>
       <span class="text-gray-600">—</span>
