@@ -79,3 +79,110 @@ test.describe('Приемочные тесты Keyboard Matrix Wizard', () => {
   });
 
 });
+
+test.describe('Тестирование WebSerial опроса шлейфа через Mock API', () => {
+
+    test('Должен бесшовно проходить Шаг 4 (Опрос) с использованием эмуляции RP2040', async ({ page }) => {
+    // 1. Инициализируем СОВМЕСТИМЫЙ мок WebSerial ДО загрузки страницы
+    await page.addInitScript(() => {
+      let streamController = null;
+
+      // Создаем нативный ReadableStream, который не упадет при вызове .pipeTo()
+      const mockReadable = new ReadableStream({
+        start(controller) {
+          streamController = controller;
+        }
+      });
+
+      // Перехватываем команды от WritableStream
+      const mockWritable = new WritableStream({
+        write(chunk) {
+          const command = new TextDecoder().decode(chunk).trim();
+          console.log(`[Mock Hardware] Получена команда от Vue: ${command}`);
+
+          if (command.startsWith('POLL_KEY_')) {
+            const keyIndex = command.replace('POLL_KEY_', '');
+            
+            // Имитируем физический ответ шлейфа RP2040 через 300мс
+            setTimeout(() => {
+              const pinA = 0;
+              const pinB = parseInt(keyIndex) + 1;
+              // Передаем строку с обязательным \n в конце, как ждет readStringUntil на стороне МК/Vue
+              const mockResponse = `PIN_A:${pinA},PIN_B:${pinB}\n`;
+              
+              if (streamController) {
+                try {
+                  streamController.enqueue(new TextEncoder().encode(mockResponse));
+                } catch (e) {
+                  console.error("[Mock Hardware Error] Ошибка отправки чанка:", e);
+                }
+              }
+            }, 300);
+          }
+        }
+      });
+
+      // Создаем совместимый объект SerialPort
+      const mockPort = {
+        open: async (options) => {
+          console.log('[Mock Port] Метод open() вызван с параметрами:', options);
+          return Promise.resolve();
+        },
+        close: async () => {
+          console.log('[Mock Port] Метод close() вызван.');
+          return Promise.resolve();
+        },
+        // Подкладываем геттеры, которые возвращают наши потоки
+        get readable() { return mockReadable; },
+        get writable() { return mockWritable; }
+      };
+
+      // Перезаписываем глобальный навигатор
+      Object.defineProperty(navigator, 'serial', {
+        value: {
+          requestPort: async () => {
+            console.log('[Mock Serial] requestPort() вызван, отдаем фейковую плату.');
+            return Promise.resolve(mockPort);
+          },
+          getPorts: async () => Promise.resolve([mockPort]),
+          addEventListener: () => {},
+          removeEventListener: () => {}
+        },
+        configurable: true,
+        writable: true
+      });
+    });
+
+    // 2. Далее идет ваш стандартный сценарий прохождения шагов...
+    await page.goto('/');
+    await page.click('button:has-text("Запустить Визард")');
+    await page.fill('input[type="text"]', 'Test Matrix Keyboard');
+    await page.fill('input[type="number"]', '2');
+    await page.click('footer button:has-text("Вперед")');
+
+    // На Шаге 2 (Матрица) заполняем ряды
+    await page.fill('input[type="number"] >> nth=0', '1');
+    await page.waitForTimeout(100);
+    await page.fill('input[type="number"] >> nth=1', '2');
+    await page.click('footer button:has-text("Вперед")');
+
+    // На Шаге 3 (Макросы) просто кликаем вперед
+    await page.click('footer button:has-text("Вперед")');
+
+    // МЫ НА ШАГЕ 4 (ОПРОС)
+    await expect(page.locator('text=Интерактивный опрос шлейфа')).toBeVisible();
+
+    // Кликаем «Подключить контроллер»
+    await page.click('button:has-text("Подключить контроллер")');
+
+    // Ищем строку лога с регулярным выражением (игнорируя теги <strong>)
+    const logEntry = page.getByText(/успешно связана с пинами шлейфа:\s*\[0\]\s*и\s*\[1\]/i);
+    await expect(logEntry).toBeVisible({ timeout: 5000 });
+    
+    // Ждем автоматического перехода на Финал (Шаг 5)
+    await expect(page.locator('text=Анализ матрицы и Публикация')).toBeVisible({ timeout: 6000 });
+    await expect(page.locator('text=Выявлено рядов: 1')).toBeVisible();
+  });
+
+
+});
