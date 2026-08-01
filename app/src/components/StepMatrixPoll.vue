@@ -168,6 +168,13 @@ const startPollCycle = async () => {
     } catch (e) {
       console.warn("Не удалось отправить END_CONFIG, порт уже мертв.");
     }
+    try {
+      await serial.disconnect();
+      isListening.value = false;
+      isConnected.value = false;
+    } catch (e) {
+      console.warn("Не удалось отключить порт, порт уже мертв.");
+    }
     store.nextStep();
     return;
   }
