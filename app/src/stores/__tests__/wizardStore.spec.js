@@ -39,7 +39,7 @@ describe('useWizardStore — Локализация через Сервисны�
   it('должен динамически пересчитывать заголовок стэппера при смене языка', async () => {
     vi.stubGlobal('navigator', { language: 'ru-RU' });
     const store = useWizardStore();
-
+    store.nextStep();
     expect(store.currentStepTitle).toBe('Основные параметры модели');
 
     store.setLocale('en');

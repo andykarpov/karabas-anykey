@@ -17,7 +17,7 @@ test.describe('Приемочные тесты Keyboard Matrix Wizard', () => {
 
   test('Должен успешно проходить Шаг 1 и активировать стэппер прогресса', async ({ page }) => {
     // 1. Кликаем по кнопке старта визарда
-    await page.click('button:has-text("Запустить Визард")');
+    await page.click('button:has-text("Запустить Помощника")');
 
     // 2. Мы должны оказаться на Шаге 1. Проверяем заголовок этапа в субтитре
     //await expect(page.locator('text=Название модели клавиатуры')).toBeVisible();
@@ -155,7 +155,7 @@ test.describe('Тестирование WebSerial опроса шлейфа че
 
     // 2. Далее идет ваш стандартный сценарий прохождения шагов...
     await page.goto('/');
-    await page.click('button:has-text("Запустить Визард")');
+    await page.click('button:has-text("Запустить Помощника")');
     await page.fill('input[type="text"]', 'Test Matrix Keyboard');
     await page.fill('input[type="number"]', '2');
     await page.click('footer button:has-text("Вперед")');
