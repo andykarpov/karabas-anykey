@@ -36,6 +36,14 @@ export default defineConfig(({ mode }) => {
           manualChunks: undefined
         }
       }
+    },
+
+    test: {
+      globals: true,
+      environment: 'jsdom',
+      alias: {
+        '@/': fileURLToPath(new URL('./src', import.meta.url))
+      }
     }
   };
 });
