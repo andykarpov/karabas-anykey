@@ -18,7 +18,7 @@
           <div class="relative inline-block w-40">
             <select 
               v-model="store.currentLocale"
-              class="w-full bg-gray-800 hover:bg-gray-700 text-sm font-semibold rounded-xl border border-gray-700 py-2 px-3 text-gray-200 focus:outline-none focus:border-indigo-500 transition-colors appearance-none cursor-pointer"
+              class="w-full bg-gray-800 hover:bg-gray-700 rounded-lg border border-gray-700 py-1 px-3 text-gray-400 focus:outline-none focus:border-indigo-500 transition-colors appearance-none cursor-pointer"
             >
               <option 
                 v-for="lang in store.availableLanguages" 
@@ -33,9 +33,9 @@
           <button 
             v-if="store.currentStep > 1 || (store.config.modelName && store.config.modelName !== ' ')" 
             @click="resetToHome" 
-            class="text-xs bg-gray-800 hover:bg-gray-700 px-3 py-1.5 rounded-lg border border-gray-700 text-gray-400 transition-colors"
+            class="bg-gray-800 hover:bg-gray-700 px-3 py-1 rounded-lg border border-gray-700 text-gray-400 transition-colors"
           >
-            {{ store.$t.buttons.backToMain }}
+            ← {{ store.$t.buttons.backToMain }}
           </button>
         </div>
       </div>
