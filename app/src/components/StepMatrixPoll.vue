@@ -146,9 +146,11 @@ const reconnectPort = async () => {
   
   // Жестко закрываем старые зависшие системные потоки Chrome/Linux
   await serial.disconnect();
+  isConnected.value = false;
   
   // Открываем порт заново
   if (await serial.connect()) {
+    isConnected.value = true;
     console.log(`✅ [Watchdog]: Порт успешно переинициализирован. Возврат к клавише #${pollingIndex.value}`);
     // Напоминаем плате, что мы в режиме настройки
     await serial.sendCommand('START_CONFIG');
@@ -163,6 +165,9 @@ const startPollCycle = async () => {
   if (pollingIndex.value >= store.config.totalKeys) {
     clearWatchdog();
     isListening.value = false;
+    isConnected.value = false;
+    isPortStalled.value = false;
+    isDelaying.value = false;
     try {
       await serial.sendCommand('END_CONFIG');
     } catch (e) {
@@ -170,8 +175,6 @@ const startPollCycle = async () => {
     }
     try {
       await serial.disconnect();
-      isListening.value = false;
-      isConnected.value = false;
     } catch (e) {
       console.warn("Не удалось отключить порт, порт уже мертв.");
     }

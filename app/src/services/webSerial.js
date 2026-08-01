@@ -67,6 +67,7 @@ export class WebSerialService {
         this.reader.releaseLock();
       }
       if (this.writer) {
+        await this.writer.close();
         this.writer.releaseLock();
       }
       if (this.port) {
