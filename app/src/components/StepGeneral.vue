@@ -13,7 +13,6 @@
       <input 
         v-model="store.config.modelName" 
         type="text" 
-        placeholder="{{ store.$t.general.modelPlaceholder }}"
         class="p-3 bg-gray-900 border border-gray-700 rounded-lg focus:outline-none focus:border-indigo-500 text-white placeholder-gray-600 transition-colors w-full"
       />
     </div>
@@ -25,7 +24,6 @@
         v-model.number="store.config.totalKeys" 
         type="number" 
         min="1"
-        placeholder="{{ store.$t.general.keysPlaceholder }}"
         class="p-3 bg-gray-900 border border-gray-700 rounded-lg focus:outline-none focus:border-indigo-500 text-white placeholder-gray-600 transition-colors w-full md:w-1/3"
       />
     </div>

@@ -7,7 +7,7 @@ import './assets/main.css';
 
 const app = createApp(App);
 
-app.config.errorHandler = (err, instance, info) => {
+/*app.config.errorHandler = (err, instance, info) => {
   console.error('📋 [Wizard Error]:', err);
   console.log('📌 [Component]:', instance?.$options?.__name);
   console.log('🔍 [Info]:', info);
@@ -17,7 +17,7 @@ app.config.errorHandler = (err, instance, info) => {
   } else {
     console.error(`Unhandled error: ${err.message}`);
   }
-};
+};*/
 
 app.component('BaseIcon', BaseIcon);
 

@@ -5,7 +5,7 @@ import { LocalizationService } from '../services/localization';
 
 export const useWizardStore = defineStore('wizard', () => {
 
-  const currentStep = ref(1);
+  const currentStep = ref(0);
 
   const currentLocale = ref(LocalizationService.detectInitialLocale());
   const availableLanguages = LocalizationService.availableLanguages;
@@ -85,6 +85,39 @@ export const useWizardStore = defineStore('wizard', () => {
     return config.value.rowLayouts.reduce((sum, val) => sum + (val || 0), 0);
   });
 
+  // возможен ли переход на шаг
+  const isStepAllowed = (step) => {
+    switch (step) {
+      case 1:
+        return true;
+      case 2:
+        return config.value.modelName.trim() !== '' && config.value.totalKeys > 0;
+      case 3:
+        return config.value.modelName.trim() !== '' && config.value.totalKeys > 0 &&
+               config.value.rowsCount > 0 && 
+               config.value.rowLayouts.every(val => val > 0) && 
+               allocatedKeysCount.value === config.value.totalKeys;
+      case 4:
+        return config.value.modelName.trim() !== '' && config.value.totalKeys > 0 &&
+               config.value.rowsCount > 0 && 
+               config.value.rowLayouts.every(val => val > 0) && 
+               allocatedKeysCount.value === config.value.totalKeys &&
+               config.value.hidLayers.base.length === config.value.totalKeys &&
+               config.value.hidLayers.fn.length === config.value.totalKeys;
+      case 5:
+        return config.value.modelName.trim() !== '' && config.value.totalKeys > 0 &&
+               config.value.rowsCount > 0 && 
+               config.value.rowLayouts.every(val => val > 0) && 
+               allocatedKeysCount.value === config.value.totalKeys &&
+               config.value.hidLayers.base.length === config.value.totalKeys &&
+               config.value.hidLayers.fn.length === config.value.totalKeys &&
+               config.value.matrixMap.length === config.value.totalKeys; 
+      default:
+        return false;
+    }
+  };
+
+  // валиден ли шаг (можно ли переходить на следующий)
   const isStepValid = computed(() => {
     switch (currentStep.value) {
       case 1:
@@ -98,7 +131,6 @@ export const useWizardStore = defineStore('wizard', () => {
                config.value.hidLayers.fn.length === config.value.totalKeys;
       case 4:
         return config.value.matrixMap.length === config.value.totalKeys;
-
       default:
         return true;
     }
@@ -151,6 +183,7 @@ export const useWizardStore = defineStore('wizard', () => {
     nextStep,
     prevStep,
     isStepValid,
+    isStepAllowed,
     allocatedKeysCount,
     initializeRows,
     initializeHidMapping,

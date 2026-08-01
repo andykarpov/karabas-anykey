@@ -31,7 +31,7 @@
           </div>
 
           <button 
-            v-if="store.currentStep > 1 || (store.config.modelName && store.config.modelName !== ' ')" 
+            v-if="store.currentStep > 0" 
             @click="resetToHome" 
             class="bg-gray-800 hover:bg-gray-700 px-3 py-1 rounded-lg border border-gray-700 text-gray-400 transition-colors"
           >
@@ -44,45 +44,16 @@
     </header>
 
     <main class="max-w-6xxl w-full mx-auto bg-gray-800 p-6 rounded-xl shadow-xl flex-grow flex flex-col justify-start">
-      <!-- Проверяем чистый стартовый маркер пустого имени -->
-      <div v-if="store.currentStep === 1 && (!store.config.modelName || store.config.modelName === '')" class="grid grid-cols-1 md:grid-cols-2 gap-8 py-4">
-        
-        <!-- Левая панель -->
-        <div class="bg-gray-900/40 p-6 rounded-xl border border-gray-800 flex flex-col justify-between items-start space-y-4">
-          <div>
-            <h2 class="text-xl font-bold text-white mb-4">{{ store.$t.main.createTitle }}</h2>
-            <p class="text-gray-200 leading-relaxed">
-              {{ store.$t.main.createDesc }}
-            </p>
-          </div>
-          <button @click="startFreshWizard" class="w-full sm:w-auto px-6 py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-lg shadow-lg flex items-center justify-center gap-2 transition-colors">
-            {{ store.$t.buttons.startWizard }} <BaseIcon name="arrow-right" className="w-4 h-4" />
-          </button>
-        </div>
-
-        <!-- Правая панель -->
-        <div class="bg-gray-900/40 p-6 rounded-xl border border-gray-800 flex flex-col justify-between space-y-4">
-          <div>
-            <h2 class="text-xl font-bold text-white mb-4">{{ store.$t.main.quickUploadTitle }}</h2>
-            <p class="text-gray-200 leading-relaxed mb-4">
-              {{ store.$t.main.quickUploadDesc }}
-            </p>
-          </div>
-          
-          <QuickUploadPanel />
-        </div>
-
-      </div>
 
       <!-- Экраны шагов визарда -->
-      <div v-else class="h-full">
+      <div class="h-full">
         <keep-alive>
           <component :is="currentStepComponent" />
         </keep-alive>
       </div>
     </main>
 
-    <footer v-if="store.config.modelName && store.config.modelName !== ' '" class="max-w-6xxl w-full mx-auto mt-6 flex justify-between">
+    <footer v-if="store.currentStep > 0" class="max-w-6xxl w-full mx-auto mt-6 flex justify-between">
       <button @click="store.prevStep" :disabled="store.currentStep === 1" class="px-6 py-2 bg-gray-700 rounded-lg hover:bg-gray-600 disabled:opacity-50 flex items-center gap-2">
         <BaseIcon name="arrow-left" className="w-4 h-4" /> {{ store.$t.buttons.back }}
       </button>
@@ -97,7 +68,7 @@
 import { computed, onMounted } from 'vue';
 import { useWizardStore } from './stores/wizardStore';
 import WizardStepper from './components/WizardStepper.vue';
-import QuickUploadPanel from './components/QuickUploadPanel.vue';
+import StepHome from './components/StepHome.vue';
 import StepGeneral from './components/StepGeneral.vue';
 import StepLayout from './components/StepLayout.vue';
 import StepHidMapping from './components/StepHidMapping.vue';
@@ -113,22 +84,15 @@ const currentStepComponent = computed(() => {
     case 3: return StepHidMapping;
     case 4: return StepMatrixPoll;
     case 5: return StepFinish;
-    default: return StepGeneral;
+    default: return StepHome;
   }
 });
 
-const startFreshWizard = () => {
-  store.config.modelName = ' '; // Временный маркер для сокрытия главного экрана
-};
-
 const resetToHome = () => {
-  store.currentStep = 1;
-  store.config.modelName = '';
-  store.config.totalKeys = 0;
+  store.currentStep = 0;
 };
 
 const handleNext = () => {
-  if (store.currentStep === 1 && store.config.modelName === ' ') store.config.modelName = '';
   if (store.currentStep === 2) store.initializeHidMapping(); // Инициализируем HID сразу после настройки рядов
   if (store.currentStep === 3) {
     // Если в конфиге уже есть готовая карта физических пинов (мы редактируем файл),
@@ -142,7 +106,7 @@ const handleNext = () => {
   store.nextStep();
 };
 
-onMounted(async () => {
+/*onMounted(async () => {
   const urlParams = new URLSearchParams(window.location.search);
   const code = urlParams.get('code');
   if (code) {
@@ -160,5 +124,6 @@ onMounted(async () => {
       }
     } catch (err) { console.error(err); }
   }
-});
+});*/
+
 </script>

@@ -26,27 +26,27 @@
     </div>
     
     <!-- Экран первичного подключения -->
-    <div v-if="!isConnected" class="flex flex-col items-center justify-center p-12 border-2 border-dashed border-gray-700 rounded-2xl bg-gray-900/20">
+    <div v-if="!isConnected" class="flex flex-col items-center justify-center p-12 border-2 border-dashed border-gray-700 rounded-lg bg-gray-900/20">
       <p class="mb-4 text-gray-200 text-center">{{ store.$t.polling.connect}} </p>
-      <button @click="connectDevice" class="px-6 py-3 bg-emerald-600 text-white font-bold rounded-xl hover:bg-emerald-500 transition-all cursor-pointer shadow-lg">
+      <button @click="connectDevice" class="px-6 py-3 bg-emerald-600 text-white font-bold rounded-lg hover:bg-emerald-500 transition-all cursor-pointer shadow-lg">
         {{ store.$t.buttons.connect }} 
       </button>
     </div>
 
     <!-- Интерактивная панель опроса -->
     <div v-else class="space-y-4">
-      <div class="p-6 bg-indigo-950/40 border border-indigo-500/30 rounded-2xl text-center relative overflow-hidden shadow-inner">
+      <div class="p-6 bg-indigo-950/40 border border-indigo-500/30 rounded-lg text-center relative overflow-hidden shadow-inner">
         <!-- Анимированная полоса задержки -->
         <div v-if="isDelaying" class="absolute bottom-0 left-0 h-1 bg-indigo-500 w-full opacity-70"></div>
 
         <p class="uppercase tracking-wider text-indigo-400 font-bold">{{ store.$t.polling.pressKey }}</p>
         <h3 class="text-5xl font-black text-white my-3 tracking-wide">
-          <span class="bg-gray-900 px-4 py-1.5 rounded-xl border border-gray-800 shadow-md font-mono">{{ currentTargetKeyName }}</span>
+          <span class="bg-gray-900 px-4 py-1.5 rounded-lg border border-gray-800 shadow-md font-mono">{{ currentTargetKeyName }}</span>
         </h3>
         <p class="text-gray-400 font-medium">{{ store.$t.polling.progress }} {{ pollingIndex }} {{ store.$t.polling.from }} {{ store.config.totalKeys }}</p>
         
         <!-- Оповещение от Сторожевого Таймера -->
-        <div v-if="isPortStalled" class="mt-4 p-3 bg-red-950/40 border border-red-500/30 rounded-xl text-red-300 font-semibold leading-relaxed">
+        <div v-if="isPortStalled" class="mt-4 p-3 bg-red-950/40 border border-red-500/30 rounded-lg text-red-300 font-semibold leading-relaxed">
           ⚠ {{ store.$t.polling.watchdog }}
         </div>
       </div>
@@ -64,13 +64,13 @@
       </div>
 
       <!-- Лог сопоставления пинов -->
-      <div class="bg-gray-950 p-4 rounded-xl border border-gray-800 overflow-y-auto font-mono shadow-inner">
+      <div class="bg-gray-950 p-4 rounded-lg border border-gray-800 overflow-y-auto font-mono shadow-inner">
         <div v-for="(log, idx) in store.config.matrixMap" :key="idx" class="text-emerald-400 flex items-center justify-between border-b border-gray-900/60 pb-1">
           <span>✓ {{ store.$t.polling.log.key }} <strong class="text-white">[{{ store.config.hidLayers.base[log.keyIndex].replace('KEY_', '') }}]</strong> {{ store.$t.polling.log.assigned }} [{{ log.pinA }}] {{ store.$t.polling.log.and }} [{{ log.pinB }}]</span>
           <span class="text-[10px] text-gray-600 font-bold">#{{ idx + 1 }}</span>
         </div>
         <div v-if="isListening && !isPortStalled && !isDelaying" class="text-amber-400 animate-pulse flex items-center gap-1.5 py-1">
-          <span class="inline-block w-2 h-2 rounded-full bg-amber-400"></span> {{ store.$t.polling.log.wait }}
+          <span class="inline-block w-2 h-2 rounded-lg bg-amber-400"></span> {{ store.$t.polling.log.wait }}
         </div>
         <div v-if="isDelaying" class="text-indigo-400 italic py-1">
           ⏳ {{ store.$t.polling.log.pause }}

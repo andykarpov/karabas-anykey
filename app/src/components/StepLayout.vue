@@ -5,7 +5,7 @@
       <input v-model.number="store.config.rowsCount" type="number" min="1" @input="store.initializeRows" class="p-3 bg-gray-900 border border-gray-700 rounded-lg focus:outline-none focus:border-indigo-500 text-white w-full md:w-1/3" />
     </div>
 
-    <div v-if="store.config.rowsCount > 0" class="space-y-3 p-4 bg-gray-900/50 rounded-lg max-h-60 overflow-y-auto">
+    <div v-if="store.config.rowsCount > 0" class="space-y-3 p-4 bg-gray-900/50 rounded-lg overflow-y-auto">
       <p class="text-gray-400 font-medium">{{ store.$t.layout.rowKeysTitle }}</p>
       <div v-for="idx in store.config.rowsCount" :key="idx" class="flex items-center space-x-4">
         <span class="text-indigo-400 font-mono w-32">{{ store.$t.layout.rowNum }} {{ idx }}:</span>

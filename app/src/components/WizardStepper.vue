@@ -1,5 +1,5 @@
 <template>
-  <div v-if="store.config.modelName && store.config.modelName !== ' '" class="space-y-6 select-none">
+  <div v-if="store.currentStep > 0" class="space-y-6 select-none">
     
     <!-- КОНТЕЙНЕР АНИМИРОВАННОГО СТЭППЕРА -->
     <div class="relative flex items-start justify-between w-full px-12 h-12 mt-8 mb-10">
@@ -27,7 +27,7 @@
         <!-- КРУГЛАЯ ТОЧКА-ИНДИКАТОР (НОДА) -->
         <button
           type="button"
-          @click="store.currentStep = step.id"
+          @click="gotoStep(step.id)"
           :class="[
             'w-12 h-12 rounded-full border-2 flex items-center justify-center font-bold text-base transition-all duration-300 relative cursor-pointer outline-none focus:ring-4 focus:ring-indigo-950',
             
@@ -89,4 +89,13 @@
 import { useWizardStore } from '../stores/wizardStore';
 
 const store = useWizardStore();
+
+const gotoStep = (step) => {
+  console.log(step, store.isStepAllowed(step));
+  if (store.isStepAllowed(step)) {
+    if (store.currentStep === 2) store.initializeHidMapping();
+    store.currentStep = step;
+  }
+};
+
 </script>
