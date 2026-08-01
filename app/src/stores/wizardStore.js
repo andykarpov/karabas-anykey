@@ -1,35 +1,48 @@
 import { defineStore } from 'pinia';
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { ConfigParserService } from '../services/configParser';
 import ru from '../locales/ru';
 import en from '../locales/en';
+import uk from '../locales/uk';
 
 export const useWizardStore = defineStore('wizard', () => {
 
   const currentStep = ref(1);
 
-  const locales = { ru, en };
+  const locales = { ru, en, uk };
 
   const detectInitialLocale = () => {
-    // Защита для Node/Vitest сред тестирования, где navigator может быть частично не определен
-    if (typeof navigator === 'undefined' || !navigator.language) {
-      return 'en';
-    }
-    
+    // 1. Проверяем, менял ли пользователь язык вручную ранее
+    const savedLang = localStorage.getItem('karabas_anykey_lang');
+    if (savedLang && locales[savedLang]) return savedLang;
+
+    // 2. Если кэша нет, берем язык системы
+    if (typeof navigator === 'undefined' || !navigator.language) return 'en';
     const browserLang = navigator.language.toLowerCase();
-    
-    // Если язык браузера начинается с "ru" (ru, ru-RU, ru-BY и т.д.), включаем русский
-    if (browserLang.startsWith('ru')) {
-      return 'ru';
-    }
-    
-    // Во всех остальных случаях возвращаем дефолтный английский
-    return 'en';
+    return browserLang.startsWith('ru') ? 'ru' : 'en';
   };
 
   const currentLocale = ref(detectInitialLocale());
 
+  watch(currentLocale, (newLocale) => {
+    localStorage.setItem('karabas_anykey_lang', newLocale);
+  });
+
+  const availableLanguages = [
+    { code: 'en', label: 'English', flag: '🇬🇧' },
+    { code: 'ru', label: 'Русский', flag: '🇷🇺' },
+    { code: 'uk', label: 'Українська', flag: '🇺🇦' },
+  ];
+
   const $t = computed(() => locales[currentLocale.value] || locales['en']);
+
+  const setLocale = (code) => {
+    if (locales[code]) {
+      currentLocale.value = code;
+    } else {
+      currentLocale.value = 'en';
+    }
+  };
 
   const toggleLocale = () => {
     currentLocale.value = currentLocale.value === 'ru' ? 'en' : 'ru';
@@ -154,8 +167,10 @@ export const useWizardStore = defineStore('wizard', () => {
   return {
     currentStep,
     currentLocale,
+    availableLanguages,
     $t,
     toggleLocale,
+    setLocale,
     detectInitialLocale,
     stepsDictionary,
     currentStepData,

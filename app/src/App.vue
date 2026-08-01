@@ -7,12 +7,28 @@
         </h1>
         <div class="flex items-center gap-3">
           <!-- КНОПКА ПЕРЕКЛЮЧЕНИЯ ЯЗЫКА -->
-          <button 
+          <!-- <button 
             @click="store.toggleLocale" 
             class="text-xs bg-gray-800 hover:bg-gray-700 px-3 py-1.5 rounded-lg border border-gray-700 font-mono font-bold uppercase transition-colors"
           >
             🌐 {{ store.currentLocale }}
-          </button>
+          </button> -->
+
+          <!-- селектор языков -->
+          <div class="relative inline-block w-40">
+            <select 
+              v-model="store.currentLocale"
+              class="w-full bg-gray-800 hover:bg-gray-700 text-sm font-semibold rounded-xl border border-gray-700 py-2 px-3 text-gray-200 focus:outline-none focus:border-indigo-500 transition-colors appearance-none cursor-pointer"
+            >
+              <option 
+                v-for="lang in store.availableLanguages" 
+                :key="lang.code" 
+                :value="lang.code"
+              >
+                {{ lang.flag }} {{ lang.label }}
+              </option>
+            </select>
+          </div>
 
           <button 
             v-if="store.currentStep > 1 || (store.config.modelName && store.config.modelName !== ' ')" 
