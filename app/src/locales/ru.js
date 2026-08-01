@@ -86,7 +86,7 @@ export default {
     changeLayout: 'Изменить раскладку',
     upload: 'Прошить контроллер',
     backToMain: 'На главную',
-    startWizard: 'Запустить Визард',
+    startWizard: 'Запустить Помощника',
     reconnect: 'Восстановить соединение',
     revertLastPress: 'Отменить последнее нажатие',
     download: 'Скачать готовый JSON-файл',
@@ -101,5 +101,5 @@ export default {
     serialError: 'Поток чтения принудительно закрыт операционной системой (USB Reset).',
     sharedSuccess: 'Конфигурация успешно сохранена в API!', 
   },
-  title: 'Karabas Anykey Wizard'
+  title: 'Помощник Karabas Anykey'
 };
