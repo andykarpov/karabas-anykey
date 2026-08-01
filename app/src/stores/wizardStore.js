@@ -1,80 +1,25 @@
 import { defineStore } from 'pinia';
 import { ref, computed, watch } from 'vue';
 import { ConfigParserService } from '../services/configParser';
-import en from '../locales/en';
-import es from '../locales/es';
-import de from '../locales/de';
-import fr from '../locales/fr';
-import nl from '../locales/nl';
-import pt from '../locales/pt';
-import ru from '../locales/ru';
-import uk from '../locales/uk';
+import { LocalizationService } from '../services/localization'; 
 
 export const useWizardStore = defineStore('wizard', () => {
 
   const currentStep = ref(1);
 
-  const locales = { en, es, de, fr, nl, pt, ru, uk };
-
-  const detectInitialLocale = () => {
-    if (typeof localStorage !== 'undefined') {
-      const savedLang = localStorage.getItem('karabas_anykey_lang');
-      if (savedLang && Object.hasOwn(locales, savedLang)) {
-        return savedLang;
-      }
-    }
-
-    if (typeof navigator === 'undefined' || !navigator.language) {
-      return 'en'; // Сработает в среде Vitest
-    }
-    
-    const browserLang = navigator.language.split('-')[0].toLowerCase();
-    
-    if (Object.hasOwn(locales, browserLang)) {
-      return browserLang;
-    }
-    
-    return 'en';
-  };
-
-  const currentLocale = ref(detectInitialLocale());
-
-  const $t = computed(() => locales[currentLocale.value] || locales['en']);
-
-  const availableLanguages = [
-    { code: 'en', label: 'English', flag: '🇬🇧' },
-    { code: 'es', label: 'Español', flag: '🇪🇸' },
-    { code: 'de', label: 'Deutsch', flag: '🇩🇪' },
-    { code: 'fr', label: 'Français', flag: '🇫🇷' },
-    { code: 'nl', label: 'Nederlands', flag: '🇳🇱' },
-    { code: 'pt', label: 'Português', flag: '🇵🇹' },
-    { code: 'ru', label: 'Русский', flag: '🇷🇺' },
-    { code: 'uk', label: 'Українська', flag: '🇺🇦' },
-  ];
-
-  // Внутри useWizardStore в src/stores/wizardStore.js
-
-  watch(currentLocale, (newLocale) => {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('karabas_anykey_lang', newLocale);
-    }
-    
-    if (typeof document !== 'undefined' && document.documentElement) {
-      document.documentElement.setAttribute('lang', newLocale);
-      document.title = $t.value.title || 'Karabas Anykey Wizard';
-    }
-  }, { immediate: true });
+  const currentLocale = ref(LocalizationService.detectInitialLocale());
+  const availableLanguages = LocalizationService.availableLanguages;
+  const $t = computed(() => LocalizationService.getTranslation(currentLocale.value));
 
   const setLocale = (code) => {
-    if (Object.hasOwn(locales, code)) {
+    if (Object.hasOwn(LocalizationService.locales, code)) {
       currentLocale.value = code;
     }
   };
 
-  // старое, когда языков было 2
-  const toggleLocale = () => {
-    currentLocale.value = currentLocale.value === 'ru' ? 'en' : 'ru';
-  };
+  watch(currentLocale, (newLocale) => {
+    LocalizationService.syncWithDOM(newLocale);
+  }, { immediate: true });
 
   // Справочник всех шагов приложения
   const stepsDictionary = computed(() => [
@@ -197,9 +142,7 @@ export const useWizardStore = defineStore('wizard', () => {
     currentLocale,
     availableLanguages,
     $t,
-    toggleLocale,
     setLocale,
-    detectInitialLocale,
     stepsDictionary,
     currentStepData,
     currentStepTitle,

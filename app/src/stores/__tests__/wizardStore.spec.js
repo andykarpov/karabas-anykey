@@ -1,6 +1,52 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { setActivePinia, createPinia } from 'pinia';
 import { useWizardStore } from '../wizardStore';
+import { LocalizationService } from '../../services/localization';
+import { nextTick } from 'vue';
+
+describe('useWizardStore — Локализация через Сервисный слой', () => {
+  
+  beforeEach(() => {
+    setActivePinia(createPinia());
+
+    const storeMock = {};
+    vi.stubGlobal('localStorage', {
+      getItem: vi.fn((key) => storeMock[key] || null),
+      setItem: vi.fn((key, value) => { storeMock[key] = value.toString(); })
+    });
+  });
+
+  it('должен подгружать метаданные availableLanguages из сервиса локализации', () => {
+    const store = useWizardStore();
+    expect(store.availableLanguages).toStrictEqual(LocalizationService.availableLanguages);
+    expect(store.availableLanguages.length).toBeGreaterThan(2);
+  });
+
+  it('должен корректно изменять язык при вызове setLocale() и сохранять его в LocalStorage', async () => {
+    vi.stubGlobal('navigator', { language: 'en-US' });
+    const store = useWizardStore();
+
+    store.setLocale('de');
+
+    // Ждем, пока асинхронный watch в Pinia отработает и вызовет LocalizationService.syncWithDOM
+    await nextTick();
+    
+    expect(store.currentLocale).toBe('de');
+    expect(store.$t.steps.step1.title).toBe('Parameter'); // Проверяем, что подгрузился немецкий
+    expect(localStorage.setItem).toHaveBeenLastCalledWith('karabas_anykey_lang', 'de');
+  });
+
+  it('должен динамически пересчитывать заголовок стэппера при смене языка', async () => {
+    vi.stubGlobal('navigator', { language: 'ru-RU' });
+    const store = useWizardStore();
+
+    expect(store.currentStepTitle).toBe('Основные параметры модели');
+
+    store.setLocale('en');
+    await nextTick(); // Ждем обновления computed зависимостей
+    expect(store.currentStepTitle).toBe('General configuration');
+  });
+});
 
 describe('useWizardStore — Локализация и автоопределение языка', () => {
   
