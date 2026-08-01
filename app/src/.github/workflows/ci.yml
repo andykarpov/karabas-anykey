@@ -44,3 +44,14 @@ jobs:
         name: keyboard-wizard-standalone-html
         path: dist/index.html
         retention-days: 7
+
+    - name: Set up Python (Required for PlatformIO)
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.x'
+
+    - name: Install PlatformIO Core
+      run: pip install -U platformio
+
+    - name: Run C++ Core Unit Tests (Native Linux)
+      run: pio test -e desktop

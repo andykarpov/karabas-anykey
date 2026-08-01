@@ -14,15 +14,12 @@
 #include <ArduinoJson.h>
 #include <LittleFS.h>
 #include "Adafruit_TinyUSB.h"
+#include "parser.h"
+#include "matrix_config.h"
 
-int* rowPins = nullptr;
-int* colPins = nullptr;
-int rowsCount = 0;
-int colsCount = 0;
 uint8_t matrixState[MAX_ROWS][MAX_COLS]; 
+KeyboardState globalState;
 
-KeyConfig* keys = nullptr;
-int totalConfiguredKeys = 0;
 bool isPollingMode = false;
 bool isFnPressed = false;
 uint8_t activeReportCodes[6] = { 0 };
@@ -32,6 +29,10 @@ uint8_t prevModifiers = 0;
 int activeCount = 0;
 uint8_t const desc_hid_report[] = {TUD_HID_REPORT_DESC_KEYBOARD()};
 
+#define UART_BUF_SIZE 32768
+char uartBuffer[UART_BUF_SIZE];
+int uartBufferIdx = 0;
+
 LedMode currentLedMode = LED_NO_CONFIG;
 unsigned long lastLedToggle = 0;
 bool ledState = false;
@@ -40,6 +41,15 @@ unsigned long lastCommandTime = 0;
 unsigned long lastDebugPrint = 0;
 
 Adafruit_USBD_HID usb_hid(desc_hid_report, sizeof(desc_hid_report), HID_ITF_PROTOCOL_KEYBOARD, 2, false);
+
+// Утилита для удаления символов возврата каретки \r и пробелов с конца строки c-string
+void trimTrailingWhitespace(char* str) {
+  int len = strlen(str);
+  while (len > 0 && (str[len - 1] == '\r' || str[len - 1] == '\n' || str[len - 1] == ' ')) {
+    str[len - 1] = '\0';
+    len--;
+  }
+}
 
 void updateLedIndicator() {
   unsigned long currentMillis = millis();
@@ -71,176 +81,6 @@ void updateLedIndicator() {
   }
 }
 
-uint8_t getHidCodeFromString(const char* str, bool& isModifier) {
-
-  isModifier = true;
-  if (strcmp(str, "LCTRL") == 0)   return KEYBOARD_MODIFIER_LEFTCTRL;
-  if (strcmp(str, "LSHIFT") == 0)  return KEYBOARD_MODIFIER_LEFTSHIFT;
-  if (strcmp(str, "LALT") == 0)    return KEYBOARD_MODIFIER_LEFTALT;
-  if (strcmp(str, "LGUI") == 0)    return KEYBOARD_MODIFIER_LEFTGUI;
-  if (strcmp(str, "RCTRL") == 0)   return KEYBOARD_MODIFIER_RIGHTCTRL;
-  if (strcmp(str, "RSHIFT") == 0)  return KEYBOARD_MODIFIER_RIGHTSHIFT;
-  if (strcmp(str, "RALT") == 0)    return KEYBOARD_MODIFIER_RIGHTALT;
-  if (strcmp(str, "RGUI") == 0)    return KEYBOARD_MODIFIER_RIGHTGUI;
-
-  isModifier = false;
-  if (strcmp(str, "NONE") == 0) return HID_KEY_NONE;
-  if (strcmp(str, "FN") == 0)   return HID_KEY_FN;
-  
-  if (strcmp(str, "A") == 0) return HID_KEY_A;
-  if (strcmp(str, "B") == 0) return HID_KEY_B;
-  if (strcmp(str, "C") == 0) return HID_KEY_C;
-  if (strcmp(str, "D") == 0) return HID_KEY_D;
-  if (strcmp(str, "E") == 0) return HID_KEY_E;
-  if (strcmp(str, "F") == 0) return HID_KEY_F;
-  if (strcmp(str, "G") == 0) return HID_KEY_G;
-  if (strcmp(str, "H") == 0) return HID_KEY_H;
-  if (strcmp(str, "I") == 0) return HID_KEY_I;
-  if (strcmp(str, "J") == 0) return HID_KEY_J;
-  if (strcmp(str, "K") == 0) return HID_KEY_K;
-  if (strcmp(str, "L") == 0) return HID_KEY_L;
-  if (strcmp(str, "M") == 0) return HID_KEY_M;
-  if (strcmp(str, "N") == 0) return HID_KEY_N;
-  if (strcmp(str, "O") == 0) return HID_KEY_O;
-  if (strcmp(str, "P") == 0) return HID_KEY_P;
-  if (strcmp(str, "Q") == 0) return HID_KEY_Q;
-  if (strcmp(str, "R") == 0) return HID_KEY_R;
-  if (strcmp(str, "S") == 0) return HID_KEY_S;
-  if (strcmp(str, "T") == 0) return HID_KEY_T;
-  if (strcmp(str, "U") == 0) return HID_KEY_U;
-  if (strcmp(str, "V") == 0) return HID_KEY_V;
-  if (strcmp(str, "W") == 0) return HID_KEY_W;
-  if (strcmp(str, "X") == 0) return HID_KEY_X;
-  if (strcmp(str, "Y") == 0) return HID_KEY_Y;
-  if (strcmp(str, "Z") == 0) return HID_KEY_Z;
-
-  if (strcmp(str, "1") == 0) return HID_KEY_1;
-  if (strcmp(str, "2") == 0) return HID_KEY_2;
-  if (strcmp(str, "3") == 0) return HID_KEY_3;
-  if (strcmp(str, "4") == 0) return HID_KEY_4;
-  if (strcmp(str, "5") == 0) return HID_KEY_5;
-  if (strcmp(str, "6") == 0) return HID_KEY_6;
-  if (strcmp(str, "7") == 0) return HID_KEY_7;
-  if (strcmp(str, "8") == 0) return HID_KEY_8;
-  if (strcmp(str, "9") == 0) return HID_KEY_9;
-  if (strcmp(str, "0") == 0) return HID_KEY_0;
-
-  if (strcmp(str, "F1") == 0) return HID_KEY_F1;
-  if (strcmp(str, "F2") == 0) return HID_KEY_F2;
-  if (strcmp(str, "F3") == 0) return HID_KEY_F3;
-  if (strcmp(str, "F4") == 0) return HID_KEY_F4;
-  if (strcmp(str, "F5") == 0) return HID_KEY_F5;
-  if (strcmp(str, "F6") == 0) return HID_KEY_F6;
-  if (strcmp(str, "F7") == 0) return HID_KEY_F7;
-  if (strcmp(str, "F8") == 0) return HID_KEY_F8;
-  if (strcmp(str, "F9") == 0) return HID_KEY_F9;
-  if (strcmp(str, "F10") == 0) return HID_KEY_F10;
-  if (strcmp(str, "F11") == 0) return HID_KEY_F11;
-  if (strcmp(str, "F12") == 0) return HID_KEY_F12;
-
-  if (strcmp(str, "ENTER") == 0) return HID_KEY_ENTER;
-  if (strcmp(str, "ESC") == 0)   return HID_KEY_ESCAPE;
-  if (strcmp(str, "SPACE") == 0) return HID_KEY_SPACE;
-  if (strcmp(str, "TAB") == 0) return HID_KEY_TAB;
-  if (strcmp(str, "CAPS_LOCK") == 0) return HID_KEY_CAPS_LOCK;
-  if (strcmp(str, "SCROLL_LOCK") == 0) return HID_KEY_SCROLL_LOCK;
-  if (strcmp(str, "NUM_LOCK") == 0) return HID_KEY_NUM_LOCK;
-
-  if (strcmp(str, "LEFT") == 0) return HID_KEY_ARROW_LEFT;
-  if (strcmp(str, "RIGHT") == 0) return HID_KEY_ARROW_RIGHT;
-  if (strcmp(str, "DOWN") == 0) return HID_KEY_ARROW_DOWN;
-  if (strcmp(str, "UP") == 0) return HID_KEY_ARROW_UP;
-  if (strcmp(str, "HOME") == 0) return HID_KEY_HOME;
-  if (strcmp(str, "END") == 0) return HID_KEY_END;
-  if (strcmp(str, "PGUP") == 0) return HID_KEY_PAGE_UP;
-  if (strcmp(str, "PGDN") == 0) return HID_KEY_PAGE_DOWN;
-  if (strcmp(str, "INS") == 0) return HID_KEY_INSERT;
-  if (strcmp(str, "DEL") == 0) return HID_KEY_DELETE;
-
-  if (strcmp(str, "GRAVE") == 0) return HID_KEY_GRAVE;
-  if (strcmp(str, "MINUS") == 0) return HID_KEY_MINUS;
-  if (strcmp(str, "EQUAL") == 0) return HID_KEY_EQUAL;
-  if (strcmp(str, "BACKSPACE") == 0) return HID_KEY_BACKSPACE;
-
-  if (strcmp(str, "LBRACKET") == 0) return HID_KEY_BRACKET_LEFT;
-  if (strcmp(str, "RBRACKET") == 0) return HID_KEY_BRACKET_RIGHT;
-  if (strcmp(str, "BACKSLASH") == 0) return HID_KEY_BACKSLASH;
-
-  if (strcmp(str, "SEMICOLON") == 0) return HID_KEY_SEMICOLON;
-  if (strcmp(str, "APOSTROPHE") == 0) return HID_KEY_APOSTROPHE;
-  if (strcmp(str, "COMMA") == 0) return HID_KEY_COMMA;
-  if (strcmp(str, "PERIOD") == 0) return HID_KEY_PERIOD;
-  if (strcmp(str, "SLASH") == 0) return HID_KEY_SLASH;
-
-  if (strcmp(str, "PRTSCR") == 0) return HID_KEY_PRINT_SCREEN;
-  if (strcmp(str, "PAUSE") == 0) return   HID_KEY_PAUSE;
-
-  // todo: keypad keys
-
-  return HID_KEY_NONE;
-}
-
-void applyConfiguration(const String& jsonString) {
-  JsonDocument doc;
-  DeserializationError error = deserializeJson(doc, jsonString);
-  
-  if (error) {
-    Serial.print("ERROR: DeserializeJson error: ");
-    Serial.println(error.f_str());
-    currentLedMode = LED_NO_CONFIG;
-    return;
-  }
-
-  totalConfiguredKeys = doc["totalKeys"] | 0;
-  
-  JsonArray rPins = doc["topology"]["rowPins"].as<JsonArray>();
-  JsonArray cPins = doc["topology"]["colPins"].as<JsonArray>();
-  
-  rowsCount = rPins.size();
-  colsCount = cPins.size();
-
-  if (totalConfiguredKeys == 0 || rowsCount == 0) {
-    Serial.println("ERROR: totalKeys or rowsCount is ZERO. Aborting setup.");
-    currentLedMode = LED_NO_CONFIG;
-    return;
-  }
-
-  if (rowPins != nullptr) delete[] rowPins;
-  if (colPins != nullptr) delete[] colPins;
-  rowPins = new int[rowsCount];
-  colPins = new int[colsCount];
-
-  for(int i = 0; i < rowsCount; i++) rowPins[i] = rPins[i];
-  for(int i = 0; i < colsCount; i++) colPins[i] = cPins[i];
-
-  if (keys != nullptr) delete[] keys;
-  keys = new KeyConfig[totalConfiguredKeys];
-
-  JsonArray matrixMap = doc["matrixMap"].as<JsonArray>();
-  JsonArray baseLayer = doc["hidLayers"]["base"].as<JsonArray>();
-  JsonArray fnLayer = doc["hidLayers"]["fn"].as<JsonArray>();
-
-  for (int i = 0; i < totalConfiguredKeys; i++) {
-    int pinA = matrixMap[i]["pinA"] | 0;
-    int pinB = matrixMap[i]["pinB"] | 0;
-
-    keys[i].rowIdx = -1;
-    keys[i].colIdx = -1;
-    for(int r = 0; r < rowsCount; r++) { if(rowPins[r] == pinA) { keys[i].rowIdx = r; break; } }
-    for(int c = 0; c < colsCount; c++) { if(colPins[c] == pinB) { keys[i].colIdx = c; break; } }
-
-    bool isMod = false;
-
-    keys[i].baseCode = getHidCodeFromString(baseLayer[i].as<const char*>(), isMod);
-    keys[i].isBaseModifier = isMod;
-    
-    keys[i].fnCode = getHidCodeFromString(fnLayer[i].as<const char*>(), isMod);
-    keys[i].isFnModifier = isMod;
-  }
-  
-  currentLedMode = LED_WORKING;
-}
-
 void loadConfigFromFile() {
   if (!LittleFS.exists("/config.json")) {
     Serial.println("Config file not found. Waiting for wizard setup...");
@@ -255,13 +95,17 @@ void loadConfigFromFile() {
     return;
   }
 
-  String jsonString = configFile.readString();
+  size_t fileSize = configFile.size();
+  char* fileBuf = new char[fileSize + 1];
+  configFile.readBytes(fileBuf, fileSize);
+  fileBuf[fileSize] = '\0';
   configFile.close();
 
   Serial.println("Config loaded from Flash memory successfully.");
-  applyConfiguration(jsonString);
+  applyConfiguration(fileBuf, globalState);
+  delete[] fileBuf;
 
-  if (totalConfiguredKeys > 0) {
+  if (globalState.totalConfiguredKeys > 0) {
     currentLedMode = LED_WORKING;
   } else {
     currentLedMode = LED_NO_CONFIG;
@@ -327,61 +171,79 @@ void scanAllPairs() {
   }
 }
 
-void processCommand() {
-  if (Serial.available() > 0) {
-    String command = Serial.readStringUntil('\n');
-    command.trim();
+void handleIncomingCommand(char* cmd) {
+  trimTrailingWhitespace(cmd);
 
-    if (command == "START_CONFIG") {
-      isPollingMode = true;
-      currentLedMode = LED_CONFIG_MODE;
-      
-      totalConfiguredKeys = 0;
-      rowsCount = 0;
-      colsCount = 0;
-      if (keys != nullptr) { delete[] keys; keys = nullptr; }
-      if (rowPins != nullptr) { delete[] rowPins; rowPins = nullptr; }
-      if (colPins != nullptr) { delete[] colPins; colPins = nullptr; }
-      
-      resetAllPins();
-      Serial.println("READY: Configuration mode started. RAM cleared.");
+  if (strstr(cmd, "POLL_KEY_") == cmd) {
+    isPollingMode = true;
+    while(Serial.available() > 0) { Serial.read(); } // Очистка буфера
+  }
+  else if (strcmp(cmd, "START_CONFIG") == 0) {
+    isPollingMode = true;
+    currentLedMode = LED_CONFIG_MODE;
+    globalState.clear();
+    resetAllPins();
+    Serial.println("READY: Configuration mode started.");
+  }
+  else if (strcmp(cmd, "END_CONFIG") == 0) {
+    isPollingMode = false;
+    resetAllPins();
+    Serial.println("READY: Configuration mode ended.");
+    loadConfigFromFile();
+  }
+  else if (strstr(cmd, "WRITE_CONFIG:") == cmd) {
+    // Находим указатель на начало JSON-строки (сдвиг на 13 символов фразы WRITE_CONFIG:)
+    char* jsonPayload = cmd + 13;
+    
+    // Сохраняем сырой c-string во Flash
+    File configFile = LittleFS.open("/config.json", "w");
+    if (configFile) {
+      configFile.print(jsonPayload);
+      configFile.close();
     }
-    else if (command.indexOf("POLL_KEY_") >= 0) {
-      isPollingMode = true;
-      while(Serial.available() > 0) { Serial.read(); } 
-    }
-    else if (command == "END_CONFIG") {
-      isPollingMode = false;
-      resetAllPins();
-      Serial.println("READY: Configuration mode ended.");
-      loadConfigFromFile();
-    }
-    else if (command.startsWith("WRITE_CONFIG:")) {
-      String jsonPayload = command.substring(13);
-      saveConfigToFile(jsonPayload);
-      applyConfiguration(jsonPayload);
-      if (totalConfiguredKeys > 0) {
+    
+    // Применяем настройки
+    applyConfiguration(jsonPayload, globalState);
+
+    if (globalState.totalConfiguredKeys > 0) {
         currentLedMode = LED_WORKING;
+      }
+  }
+}
+
+void processCommand() {
+
+  // Побайтовое неблокирующее чтение UART в char* буфер
+  while (Serial.available() > 0) {
+    char c = Serial.read();
+    
+    if (c == '\n') {
+      uartBuffer[uartBufferIdx] = '\0'; // Завершаем c-string строка готова
+      handleIncomingCommand(uartBuffer);
+      uartBufferIdx = 0; // Сбрасываем индекс для следующей команды
+    } else {
+      if (uartBufferIdx < UART_BUF_SIZE - 1) {
+        uartBuffer[uartBufferIdx++] = c;
       }
     }
   }
 }
 
 void scanMatrix() {
-  for (int c = 0; c < colsCount; c++) {
-    pinMode(colPins[c], INPUT_PULLUP);
+  for (int c = 0; c < globalState.colsCount; c++) {
+    pinMode(globalState.colPins[c], INPUT_PULLUP);
   }
 
-  for (int r = 0; r < rowsCount; r++) {
-    pinMode(rowPins[r], OUTPUT);
-    digitalWrite(rowPins[r], LOW);
+  for (int r = 0; r < globalState.rowsCount; r++) {
+    pinMode(globalState.rowPins[r], OUTPUT);
+    digitalWrite(globalState.rowPins[r], LOW);
     delayMicroseconds(40);
 
-    for (int c = 0; c < colsCount; c++) {
-      matrixState[r][c] = (digitalRead(colPins[c]) == LOW) ? 1 : 0;
+    for (int c = 0; c < globalState.colsCount; c++) {
+      matrixState[r][c] = (digitalRead(globalState.colPins[c]) == LOW) ? 1 : 0;
     }
 
-    pinMode(rowPins[r], INPUT_PULLUP);
+    pinMode(globalState.rowPins[r], INPUT_PULLUP);
     delayMicroseconds(40);
   }
 }
@@ -392,25 +254,25 @@ void processMatrix() {
   activeModifiers = 0;
 
   isFnPressed = false;
-  for (int i = 0; i < totalConfiguredKeys; i++) {
-    if (keys[i].baseCode == HID_KEY_FN) { // Ищем кнопку макроса FN
-      if (matrixState[keys[i].rowIdx][keys[i].colIdx] == 1) {
+  for (int i = 0; i < globalState.totalConfiguredKeys; i++) {
+    if (globalState.keys[i].baseCode == HID_KEY_FN) { // Ищем кнопку макроса FN
+      if (matrixState[globalState.keys[i].rowIdx][globalState.keys[i].colIdx] == 1) {
         isFnPressed = true;
         break;
       }
     }
   }
 
-  for (int i = 0; i < totalConfiguredKeys; i++) {
-    if (keys[i].baseCode == HID_KEY_FN) continue;
+  for (int i = 0; i < globalState.totalConfiguredKeys; i++) {
+    if (globalState.keys[i].baseCode == HID_KEY_FN) continue;
 
-    if (matrixState[keys[i].rowIdx][keys[i].colIdx] == 1) {
-      uint8_t targetCode = isFnPressed ? keys[i].fnCode : keys[i].baseCode;
-      bool isTargetModifier = isFnPressed ? keys[i].isFnModifier : keys[i].isBaseModifier;
+    if (matrixState[globalState.keys[i].rowIdx][globalState.keys[i].colIdx] == 1) {
+      uint8_t targetCode = isFnPressed ? globalState.keys[i].fnCode : globalState.keys[i].baseCode;
+      bool isTargetModifier = isFnPressed ? globalState.keys[i].isFnModifier : globalState.keys[i].isBaseModifier;
 
       if (isFnPressed && targetCode == HID_KEY_NONE) {
-        targetCode = keys[i].baseCode;
-        isTargetModifier = keys[i].isBaseModifier;
+        targetCode = globalState.keys[i].baseCode;
+        isTargetModifier = globalState.keys[i].isBaseModifier;
       }
 
       if (targetCode != HID_KEY_NONE) {
@@ -496,7 +358,7 @@ void loop()
     return;
   }
 
-  if (totalConfiguredKeys == 0 || rowsCount == 0) return;
+  if (globalState.totalConfiguredKeys == 0 || globalState.rowsCount == 0) return;
 
   resetAllPins();
   scanMatrix();
