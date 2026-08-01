@@ -13,7 +13,7 @@ void setUp(void) {
 void tearDown(void) {
 }
 
-// ТЕСТ 1: Успешный парсинг JSON от Vue
+// TEST 1: Successful JSON parsing
 void test_successful_parsing(void) {
   KeyboardState testState;
   
@@ -33,7 +33,7 @@ void test_successful_parsing(void) {
   testState.clear();
 }
 
-// ТЕСТ 2: Поведение при битом JSON
+// TEST 2: Failed JSON parsing (broken input)
 void test_broken_json_fallback(void) {
   KeyboardState testState;
   const char* brokenJson = "{\"modelName\":\"Broken\",";

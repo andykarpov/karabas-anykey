@@ -42,7 +42,6 @@ unsigned long lastDebugPrint = 0;
 
 Adafruit_USBD_HID usb_hid(desc_hid_report, sizeof(desc_hid_report), HID_ITF_PROTOCOL_KEYBOARD, 2, false);
 
-// Утилита для удаления символов возврата каретки \r и пробелов с конца строки c-string
 void trimTrailingWhitespace(char* str) {
   int len = strlen(str);
   while (len > 0 && (str[len - 1] == '\r' || str[len - 1] == '\n' || str[len - 1] == ' ')) {
@@ -176,7 +175,7 @@ void handleIncomingCommand(char* cmd) {
 
   if (strstr(cmd, "POLL_KEY_") == cmd) {
     isPollingMode = true;
-    while(Serial.available() > 0) { Serial.read(); } // Очистка буфера
+    while(Serial.available() > 0) { Serial.read(); } // Buf clear
   }
   else if (strcmp(cmd, "START_CONFIG") == 0) {
     isPollingMode = true;
@@ -192,7 +191,7 @@ void handleIncomingCommand(char* cmd) {
     loadConfigFromFile();
   }
   else if (strstr(cmd, "WRITE_CONFIG:") == cmd) {
-    // Находим указатель на начало JSON-строки (сдвиг на 13 символов фразы WRITE_CONFIG:)
+    // Seeking to the JSON-string beginning (with offset to 13th symbol of "WRITE_CONFIG:" phrase")
     char* jsonPayload = cmd + 13;
     
     // Сохраняем сырой c-string во Flash
@@ -202,7 +201,6 @@ void handleIncomingCommand(char* cmd) {
       configFile.close();
     }
     
-    // Применяем настройки
     applyConfiguration(jsonPayload, globalState);
 
     if (globalState.totalConfiguredKeys > 0) {
@@ -213,14 +211,13 @@ void handleIncomingCommand(char* cmd) {
 
 void processCommand() {
 
-  // Побайтовое неблокирующее чтение UART в char* буфер
   while (Serial.available() > 0) {
     char c = Serial.read();
     
     if (c == '\n') {
-      uartBuffer[uartBufferIdx] = '\0'; // Завершаем c-string строка готова
+      uartBuffer[uartBufferIdx] = '\0';
       handleIncomingCommand(uartBuffer);
-      uartBufferIdx = 0; // Сбрасываем индекс для следующей команды
+      uartBufferIdx = 0;
     } else {
       if (uartBufferIdx < UART_BUF_SIZE - 1) {
         uartBuffer[uartBufferIdx++] = c;
@@ -255,7 +252,7 @@ void processMatrix() {
 
   isFnPressed = false;
   for (int i = 0; i < globalState.totalConfiguredKeys; i++) {
-    if (globalState.keys[i].baseCode == HID_KEY_FN) { // Ищем кнопку макроса FN
+    if (globalState.keys[i].baseCode == HID_KEY_FN) {
       if (matrixState[globalState.keys[i].rowIdx][globalState.keys[i].colIdx] == 1) {
         isFnPressed = true;
         break;
