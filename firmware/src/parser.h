@@ -1,15 +1,6 @@
 #pragma once
 
-#ifdef ARDUINO
-  // Если компилируем под микроконтроллер RP2040:
-  #include <Arduino.h> 
-#else
-  // Если тестируем нативно на ПК под Linux (GCC):
-  #include <cstdint>  // Предоставляет uint8_t, uint16_t, int32_t и т.д.
-  #include <cstring>  // Предоставляет strcmp, strlen, memcpy
-  #include <cstddef>  // Предоставляет size_t и NULL
-#endif
-
+#include <Arduino.h> 
 #include "config.h"
 #include "hid_keys.h"
 
