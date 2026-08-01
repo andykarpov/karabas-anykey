@@ -1,49 +1,78 @@
 import { defineStore } from 'pinia';
 import { ref, computed, watch } from 'vue';
 import { ConfigParserService } from '../services/configParser';
-import ru from '../locales/ru';
 import en from '../locales/en';
+import es from '../locales/es';
+import de from '../locales/de';
+import fr from '../locales/fr';
+import nl from '../locales/nl';
+import pt from '../locales/pt';
+import ru from '../locales/ru';
 import uk from '../locales/uk';
 
 export const useWizardStore = defineStore('wizard', () => {
 
   const currentStep = ref(1);
 
-  const locales = { ru, en, uk };
+  const locales = { en, es, de, fr, nl, pt, ru, uk };
 
   const detectInitialLocale = () => {
-    // 1. Проверяем, менял ли пользователь язык вручную ранее
+    // Сначала проверяем LocalStorage (менял ли пользователь язык руками ранее)
     const savedLang = localStorage.getItem('karabas_anykey_lang');
-    if (savedLang && locales[savedLang]) return savedLang;
+    if (savedLang && Object.hasOwn(locales, savedLang)) {
+      return savedLang;
+    }
 
-    // 2. Если кэша нет, берем язык системы
-    if (typeof navigator === 'undefined' || !navigator.language) return 'en';
-    const browserLang = navigator.language.toLowerCase();
-    return browserLang.startsWith('ru') ? 'ru' : 'en';
+    if (typeof navigator === 'undefined' || !navigator.language) {
+      return 'en'; // Дефолт, если мы в тестовой среде Node.js
+    }
+    
+    // Вытаскиваем двухбуквенный код из браузера (например, "de-CH" -> "de")
+    const browserLang = navigator.language.split('-')[0].toLowerCase();
+    
+    // Если язык браузера поддерживается нашим проектом — включаем его
+    if (Object.hasOwn(locales, browserLang)) {
+      return browserLang;
+    }
+    
+    // Иначе жесткий fallback на английский
+    return 'en';
   };
 
   const currentLocale = ref(detectInitialLocale());
 
-  watch(currentLocale, (newLocale) => {
-    localStorage.setItem('karabas_anykey_lang', newLocale);
-  });
+  const $t = computed(() => locales[currentLocale.value] || locales['en']);
 
   const availableLanguages = [
     { code: 'en', label: 'English', flag: '🇬🇧' },
+    { code: 'es', label: 'Español', flag: '🇪🇸' },
+    { code: 'de', label: 'Deutsch', flag: '🇩🇪' },
+    { code: 'fr', label: 'Français', flag: '🇫🇷' },
+    { code: 'nl', label: 'Nederlands', flag: '🇳🇱' },
+    { code: 'pt', label: 'Português', flag: '🇵🇹' },
     { code: 'ru', label: 'Русский', flag: '🇷🇺' },
     { code: 'uk', label: 'Українська', flag: '🇺🇦' },
   ];
 
-  const $t = computed(() => locales[currentLocale.value] || locales['en']);
+  watch(currentLocale, (newLocale) => {
+    localStorage.setItem('karabas_anykey_lang', newLocale);
+    if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.setAttribute('lang', newLocale);
+      document.title = $t.value.title || 'Karabas Anykey Wizard';
+    }
+  }, { immediate: true });
 
   const setLocale = (code) => {
-    if (locales[code]) {
+    // Динамически проверяем: импортирован ли вообще такой языковой пакет в locales?
+    if (Object.hasOwn(locales, code)) {
       currentLocale.value = code;
     } else {
+      console.warn(`⚠ [Locale]: Попытка переключить на неимпортированный язык: ${code}`);
       currentLocale.value = 'en';
     }
   };
 
+  // старое, когда языков было 2
   const toggleLocale = () => {
     currentLocale.value = currentLocale.value === 'ru' ? 'en' : 'ru';
   };
