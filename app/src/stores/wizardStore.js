@@ -17,25 +17,23 @@ export const useWizardStore = defineStore('wizard', () => {
   const locales = { en, es, de, fr, nl, pt, ru, uk };
 
   const detectInitialLocale = () => {
-    // Сначала проверяем LocalStorage (менял ли пользователь язык руками ранее)
-    const savedLang = localStorage.getItem('karabas_anykey_lang');
-    if (savedLang && Object.hasOwn(locales, savedLang)) {
-      return savedLang;
+    if (typeof localStorage !== 'undefined') {
+      const savedLang = localStorage.getItem('karabas_anykey_lang');
+      if (savedLang && Object.hasOwn(locales, savedLang)) {
+        return savedLang;
+      }
     }
 
     if (typeof navigator === 'undefined' || !navigator.language) {
-      return 'en'; // Дефолт, если мы в тестовой среде Node.js
+      return 'en'; // Сработает в среде Vitest
     }
     
-    // Вытаскиваем двухбуквенный код из браузера (например, "de-CH" -> "de")
     const browserLang = navigator.language.split('-')[0].toLowerCase();
     
-    // Если язык браузера поддерживается нашим проектом — включаем его
     if (Object.hasOwn(locales, browserLang)) {
       return browserLang;
     }
     
-    // Иначе жесткий fallback на английский
     return 'en';
   };
 
@@ -54,8 +52,13 @@ export const useWizardStore = defineStore('wizard', () => {
     { code: 'uk', label: 'Українська', flag: '🇺🇦' },
   ];
 
+  // Внутри useWizardStore в src/stores/wizardStore.js
+
   watch(currentLocale, (newLocale) => {
-    localStorage.setItem('karabas_anykey_lang', newLocale);
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('karabas_anykey_lang', newLocale);
+    }
+    
     if (typeof document !== 'undefined' && document.documentElement) {
       document.documentElement.setAttribute('lang', newLocale);
       document.title = $t.value.title || 'Karabas Anykey Wizard';
@@ -63,12 +66,8 @@ export const useWizardStore = defineStore('wizard', () => {
   }, { immediate: true });
 
   const setLocale = (code) => {
-    // Динамически проверяем: импортирован ли вообще такой языковой пакет в locales?
     if (Object.hasOwn(locales, code)) {
       currentLocale.value = code;
-    } else {
-      console.warn(`⚠ [Locale]: Попытка переключить на неимпортированный язык: ${code}`);
-      currentLocale.value = 'en';
     }
   };
 
