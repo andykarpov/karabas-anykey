@@ -375,6 +375,7 @@ void loop()
     prevModifiers = activeModifiers;
     memcpy(prevReportCodes, activeReportCodes, 6);
     usb_hid.keyboardReport(0, activeModifiers, activeReportCodes);
+    // todo: kb_send_key for each activeModifiers, activeReportCodes + remember prev state for each
     delay(2);
   }
 
