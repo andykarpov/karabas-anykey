@@ -7,7 +7,7 @@ export default defineConfig({
     baseURL: 'http://localhost:5173',
     headless: true,
     viewport: { width: 1280, height: 720 },
-    locale: 'ru-RU',
+    locale: 'en-US',
     timezoneId: 'Europe/Kyiv',
   },
   webServer: {
