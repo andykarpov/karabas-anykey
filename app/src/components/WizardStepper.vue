@@ -91,7 +91,6 @@ import { useWizardStore } from '../stores/wizardStore';
 const store = useWizardStore();
 
 const gotoStep = (step) => {
-  console.log(step, store.isStepAllowed(step));
   if (store.isStepAllowed(step)) {
     if (store.currentStep === 2) store.initializeHidMapping();
     store.currentStep = step;

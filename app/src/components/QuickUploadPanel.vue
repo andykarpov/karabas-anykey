@@ -139,7 +139,6 @@ const processFile = (file) => {
 const editLoadedConfiguration = () => {
   if (!parsedConfig.value) return;
   store.config = { ...parsedConfig.value };
-  console.log('🔄 [Импорт]: Конфиг успешно загружен. Переход к редактированию раскладки.');
   store.currentStep = 3;
 };
 

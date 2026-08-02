@@ -108,7 +108,7 @@ const startWatchdog = () => {
   clearWatchdog();
   isPortStalled.value = false;
   watchdogTimerId = setTimeout(() => {
-    console.warn(`⏳ [Watchdog]: Нет ответа от RP2040 на POLL_KEY_${pollingIndex.value} за 10 секунд.`);
+    console.warn(`⏳ [Watchdog]: No response from RP2040 for POLL_KEY_${pollingIndex.value} for 10s.`);
     isPortStalled.value = true;
   }, 10000); 
 };
@@ -121,9 +121,9 @@ const clearWatchdog = () => {
 };
 
 const connectDevice = async () => {
-  console.log('🔌 [WebSerial]: Запрос порта...');
+  console.log('🔌 [WebSerial]: Asking for a serial port...');
   if (await serial.connect()) {
-    console.log('✅ [WebSerial]: Порт успешно открыт.');
+    console.log('✅ [WebSerial]: Port connected.');
     isConnected.value = true;
     store.config.matrixMap = [];
     pollingIndex.value = 0;
@@ -136,7 +136,7 @@ const connectDevice = async () => {
 
 // Функция ЭКСТРЕННОЙ реанимации порта без потери прогресса
 const reconnectPort = async () => {
-  console.log('🔄 [Watchdog]: Запущена процедура горячего переподключения...');
+  console.log('🔄 [Watchdog]: Running hot reconnecting proc...');
   clearWatchdog();
   if (activeTimeoutId) clearTimeout(activeTimeoutId);
   
@@ -151,7 +151,7 @@ const reconnectPort = async () => {
   // Открываем порт заново
   if (await serial.connect()) {
     isConnected.value = true;
-    console.log(`✅ [Watchdog]: Порт успешно переинициализирован. Возврат к клавише #${pollingIndex.value}`);
+    console.log(`✅ [Watchdog]: Port connected. Back to polling key #${pollingIndex.value}`);
     // Напоминаем плате, что мы в режиме настройки
     await serial.sendCommand('START_CONFIG');
     // Бесшовно продолжаем опрос
@@ -171,12 +171,12 @@ const startPollCycle = async () => {
     try {
       await serial.sendCommand('END_CONFIG');
     } catch (e) {
-      console.warn("Не удалось отправить END_CONFIG, порт уже мертв.");
+      console.warn("Unable to send END_CONFIG, port inaccessible.");
     }
     try {
       await serial.disconnect();
     } catch (e) {
-      console.warn("Не удалось отключить порт, порт уже мертв.");
+      console.warn("Unable to close port, port inaccessible.");
     }
     store.nextStep();
     return;
@@ -210,7 +210,7 @@ const startPollCycle = async () => {
       const pinB = Math.max(rawPinA, rawPinB);
 
       if (pinA === lastRegisteredPair.value.pinA && pinB === lastRegisteredPair.value.pinB) {
-        console.warn(`🛑 [Защита удержания]: Повтор замера.`);
+        console.warn(`🛑 [Conflict]: Same key captured.`);
         activeTimeoutId = setTimeout(() => startPollCycle(), 100);
         return;
       }
@@ -229,13 +229,13 @@ const startPollCycle = async () => {
     }
 
   } catch (err) {
-    console.error('🚨 [Сбой USB]: Зафиксирован тихий отвал порта:', err.message);
+    console.error('🚨 [USB Failure]: ', err.message);
     clearWatchdog();
     isPortStalled.value = true;
     isListening.value = false;
 
     // Вместо зависания — автоматически запускаем горячее переподключение!
-    console.log('🔄 [Авто-восстановление]: Попытка бесшовного перезапуска сессии UART...');
+    console.log('🔄 [Auto-Reconnect]: Trying to hot reconnect without terminating the UART session...');
     
     // Делаем паузу 500мс, чтобы Linux успел создать новый /dev/ttyACM0
     setTimeout(async () => {
@@ -258,7 +258,7 @@ const stepBack = () => {
   lastRegisteredPair.value = { pinA: null, pinB: null };
   isPortStalled.value = false;
 
-  console.log(`⏪ [Откат]: Возврат к клавише #${pollingIndex.value}`);
+  console.log(`⏪ [Rollback]: Rollback to key #${pollingIndex.value}`);
   startPollCycle();
 };
 
