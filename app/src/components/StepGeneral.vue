@@ -1,13 +1,11 @@
 <template>
   <div class="space-y-6">
-    <!-- Заголовок шага -->
     <div>
       <p class="text-gray-200 mt-1">
         {{ store.$t.general.sub }}
       </p>
     </div>
 
-    <!-- Поле ввода: Название модели -->
     <div class="flex flex-col space-y-2">
       <label class="font-medium text-gray-300">{{ store.$t.general.modelLabel }}</label>
       <input 
@@ -17,7 +15,6 @@
       />
     </div>
 
-    <!-- Поле ввода: Общее количество клавиш -->
     <div class="flex flex-col space-y-2">
       <label class="font-medium text-gray-300">{{ store.$t.general.keysLabel }}</label>
       <input 
@@ -28,7 +25,6 @@
       />
     </div>
 
-    <!-- Информационная подсказка -->
     <div class="p-3.5 bg-indigo-950/20 border border-indigo-500/20 rounded-lg text-indigo-300 flex items-start gap-2">
       <span class="font-bold">{{ store.$t.general.noteTitle }}</span>
       <p>
@@ -40,7 +36,5 @@
 
 <script setup>
 import { useWizardStore } from '../stores/wizardStore';
-
-// Подключаем центральное хранилище Pinia
 const store = useWizardStore();
 </script>

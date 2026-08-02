@@ -1,7 +1,7 @@
 export class ConfigParserService {
   /**
-   * Нормализует matrixMap (сортировка min/max) и вычисляет чистую топологию шлейфа.
-   * @param {Array} matrixMap - Исходная карта пинов кнопок
+   * Normalize a matrixMap (sort pins by min/max) and calculate a clean cable topology.
+   * @param {Array} matrixMap - Initial matrix pin mapping
    * @return {Object} { normalizedMap, topology }
    */
   static processMatrixTopology(matrixMap) {
@@ -12,7 +12,6 @@ export class ConfigParserService {
     const finalRows = new Set();
     const finalCols = new Set();
 
-    // 1. Нормализуем пары по min/max
     const normalizedMap = matrixMap.map(item => {
       const correctA = Math.min(item.pinA, item.pinB);
       const correctB = Math.max(item.pinA, item.pinB);
@@ -27,11 +26,11 @@ export class ConfigParserService {
       };
     });
 
-    // 2. Очищаем пересечения (защита от КЗ)
+    // remove intersections
     finalRows.forEach(pin => {
       if (finalCols.has(pin)) {
         finalCols.delete(pin);
-        console.warn(`⚡ [Parser Service]: Пин ${pin} удален из колонок (занят под ряд).`);
+        console.warn(`⚡ [Parser Service]: Pin ${pin} has been removed from the columns (already used as row).`);
       }
     });
 
@@ -50,23 +49,21 @@ export class ConfigParserService {
   }
 
   /**
-   * Полностью валидирует и лечит прилетевший JSON файл конфигурации
+   * Validates the incoming JSON config
    * @param {Object} rawJson 
-   * @return {Object} Очищенный и готовый к работе объект конфигурации
+   * @return {Object} Cleaned and ready config
    */
   static validateAndRepair(rawJson) {
     if (!rawJson.modelName || !rawJson.totalKeys || !rawJson.matrixMap || !rawJson.hidLayers) {
-      throw new Error("В файле отсутствуют обязательные поля конфигурации.");
+      throw new Error("Missing required fields.");
     }
 
     const repaired = { ...rawJson };
 
-    // Исправляем rowsCount под длину rowLayouts
     if (repaired.rowLayouts && repaired.rowsCount !== repaired.rowLayouts.length) {
       repaired.rowsCount = repaired.rowLayouts.length;
     }
 
-    // Прогоняем через общую нормализацию
     const { normalizedMap, topology } = this.processMatrixTopology(repaired.matrixMap);
     repaired.matrixMap = normalizedMap;
     repaired.topology = topology;

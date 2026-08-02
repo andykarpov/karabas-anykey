@@ -1,7 +1,6 @@
 <template>
   <div class="grid grid-cols-1 md:grid-cols-2 gap-8 py-4">
 
-    <!-- Левая панель -->
     <div class="bg-gray-900/40 p-6 rounded-lg border border-gray-800 flex flex-col justify-between items-start space-y-4">
         <div>
         <h2 class="text-xl font-bold text-white mb-4">{{ store.$t.main.createTitle }}</h2>
@@ -14,7 +13,6 @@
         </button>
     </div>
 
-    <!-- Правая панель -->
     <div class="bg-gray-900/40 p-6 rounded-lg border border-gray-800 flex flex-col justify-between space-y-4">
         <div>
         <h2 class="text-xl font-bold text-white mb-4">{{ store.$t.main.quickUploadTitle }}</h2>
@@ -33,7 +31,6 @@
 import { useWizardStore } from '../stores/wizardStore';
 import QuickUploadPanel from '../components/QuickUploadPanel.vue';
 
-// Подключаем центральное хранилище Pinia
 const store = useWizardStore();
 
 const startFreshWizard = () => {

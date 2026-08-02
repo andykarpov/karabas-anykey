@@ -6,7 +6,6 @@ import { LocalizationService } from '../services/localization';
 export const useWizardStore = defineStore('wizard', () => {
 
   const currentStep = ref(0);
-
   const currentLocale = ref(LocalizationService.detectInitialLocale());
   const availableLanguages = LocalizationService.availableLanguages;
   const $t = computed(() => LocalizationService.getTranslation(currentLocale.value));
@@ -21,7 +20,6 @@ export const useWizardStore = defineStore('wizard', () => {
     LocalizationService.syncWithDOM(newLocale);
   }, { immediate: true });
 
-  // Справочник всех шагов приложения
   const stepsDictionary = computed(() => [
     { id: 1, title: $t.value.steps.step1.title, desc: $t.value.steps.step1.desc },
     { id: 2, title: $t.value.steps.step2.title, desc: $t.value.steps.step2.desc },
@@ -30,12 +28,10 @@ export const useWizardStore = defineStore('wizard', () => {
     { id: 5, title: $t.value.steps.step5.title, desc: $t.value.steps.step5.desc }
   ]);
 
-  // Геттер: возвращает объект текущего шага
   const currentStepData = computed(() => {
     return stepsDictionary.find(s => s.id === currentStep.value) || stepsDictionary[0];
   });
 
-  // Геттер: возвращает только текстовое название текущего шага
   const currentStepTitle = computed(() => {
     const stepKey = `step${currentStep.value}`;
     return $t.value.steps[stepKey]?.desc || '';
@@ -53,7 +49,6 @@ export const useWizardStore = defineStore('wizard', () => {
     }
   });
 
-  // GitHub auth status
   const githubUser = ref(null);
 
   const nextStep = () => { if (currentStep.value < 5) currentStep.value++; };
@@ -85,7 +80,7 @@ export const useWizardStore = defineStore('wizard', () => {
     return config.value.rowLayouts.reduce((sum, val) => sum + (val || 0), 0);
   });
 
-  // возможен ли переход на шаг
+  // can we jump to a desired step (used by wizard dots in header)
   const isStepAllowed = (step) => {
     switch (step) {
       case 1:
@@ -117,7 +112,7 @@ export const useWizardStore = defineStore('wizard', () => {
     }
   };
 
-  // валиден ли шаг (можно ли переходить на следующий)
+  // is the current step valid (able to switch to the next step)
   const isStepValid = computed(() => {
     switch (currentStep.value) {
       case 1:
@@ -155,7 +150,7 @@ export const useWizardStore = defineStore('wizard', () => {
     };
   });
 
-  // Функция сборки итогового пакета (используется и для МК, и для сохранения файла)
+  // Generates a final JSON (used by RP2040 and to save the file locally on the last step)
   const buildFinalOutput = () => {
     const { normalizedMap, topology } = ConfigParserService.processMatrixTopology(config.value.matrixMap);
     return {

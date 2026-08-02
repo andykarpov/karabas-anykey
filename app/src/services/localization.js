@@ -9,10 +9,10 @@ import uk from '../locales/uk';
 
 export class LocalizationService {
 
-    // 1. Источник правды для технического словаря
+    // tech dict
   static locales = { en, es, de, fr, nl, pt, ru, uk };
 
-  // 2. Источник правды для метаданных UI
+  // ui dict (language selector)
   static availableLanguages = [
     { code: 'en', label: 'English', flag: '🇬🇧' },
     { code: 'es', label: 'Español', flag: '🇪🇸' },
@@ -25,8 +25,8 @@ export class LocalizationService {
   ];
 
   /**
-   * Безопасно определяет начальный язык пользователя (кэш -> браузер -> fallback)
-   * @returns {string} Двухбуквенный код языка (например, 'ru' или 'en')
+   * Safe detect an initial language of the user
+   * @returns {string} Language code (for example, 'ru' or 'en')
    */
   static detectInitialLocale() {
     if (typeof localStorage !== 'undefined') {
@@ -50,7 +50,7 @@ export class LocalizationService {
   }
 
   /**
-   * Возвращает языковой пакет по его коду, либо английский по умолчанию
+   * Returns a language packet by it's code
    * @param {string} code 
    * @returns {Object}
    */
@@ -59,7 +59,7 @@ export class LocalizationService {
   }
 
   /**
-   * Синхронизирует выбранный язык с кэшем браузера и DOM-элементами страницы
+   * Sync a current selected language with the browser's cache and DOM tree
    * @param {string} code 
    */
   static syncWithDOM(code) {

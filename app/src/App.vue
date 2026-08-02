@@ -6,15 +6,8 @@
           <BaseIcon name="settings" className="w-7 h-7" /> {{ store.$t.title }}
         </h1>
         <div class="flex items-center gap-3">
-          <!-- КНОПКА ПЕРЕКЛЮЧЕНИЯ ЯЗЫКА -->
-          <!-- <button 
-            @click="store.toggleLocale" 
-            class="text-xs bg-gray-800 hover:bg-gray-700 px-3 py-1.5 rounded-lg border border-gray-700 font-mono font-bold uppercase transition-colors"
-          >
-            🌐 {{ store.currentLocale }}
-          </button> -->
 
-          <!-- селектор языков -->
+          <!-- language selector -->
           <div class="relative inline-block w-40">
             <select 
               v-model="store.currentLocale"
@@ -30,6 +23,7 @@
             </select>
           </div>
 
+          <!-- goto main page button -->
           <button 
             v-if="store.currentStep > 0" 
             @click="resetToHome" 
@@ -40,12 +34,13 @@
         </div>
       </div>
 
+      <!-- wizard steps -->
       <WizardStepper />
     </header>
 
     <main class="max-w-6xxl w-full mx-auto bg-gray-800 p-6 rounded-xl shadow-xl flex-grow flex flex-col justify-start">
 
-      <!-- Экраны шагов визарда -->
+      <!-- wizard step content -->
       <div class="h-full">
         <keep-alive>
           <component :is="currentStepComponent" />
@@ -53,6 +48,7 @@
       </div>
     </main>
 
+    <!-- bottom navigation -->
     <footer v-if="store.currentStep > 0" class="max-w-6xxl w-full mx-auto mt-6 flex justify-between">
       <button @click="store.prevStep" :disabled="store.currentStep === 1" class="px-6 py-2 bg-gray-700 rounded-lg hover:bg-gray-600 disabled:opacity-50 flex items-center gap-2">
         <BaseIcon name="arrow-left" className="w-4 h-4" /> {{ store.$t.buttons.back }}
@@ -93,37 +89,17 @@ const resetToHome = () => {
 };
 
 const handleNext = () => {
-  if (store.currentStep === 2) store.initializeHidMapping(); // Инициализируем HID сразу после настройки рядов
+  if (store.currentStep === 2) store.initializeHidMapping(); // set up default HID mapping (NONE)
   if (store.currentStep === 3) {
-    // Если в конфиге уже есть готовая карта физических пинов (мы редактируем файл),
-    // нам не нужно заново заставлять пользователя нажимать кнопки. Прыгаем сразу на Финал (Шаг 5).
+    // if config contains the layout (we're editing file)
+    // we don't have to rescan the matrix. jump to finish (step 5)
     if (store.config.matrixMap && store.config.matrixMap.length === store.config.totalKeys) {
-      console.log('⏭ [Навигация]: Карта матрицы заполнена. Пропуск физического опроса, переход на Финал.');
+      console.log('⏭ [Navigation]: Matrix seems already scanned. Skip and jump to finish step.');
       store.currentStep = 5; 
-      return; // Прерываем стандартный шаг
+      return; // interrupt the current step
     }
   }
   store.nextStep();
 };
-
-/*onMounted(async () => {
-  const urlParams = new URLSearchParams(window.location.search);
-  const code = urlParams.get('code');
-  if (code) {
-    window.history.replaceState({}, document.title, window.location.pathname);
-    store.currentStep = 5;
-    try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/auth/github`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code })
-      });
-      if (response.ok) {
-        const data = await response.json();
-        store.githubUser = { username: data.username, token: data.token };
-      }
-    } catch (err) { console.error(err); }
-  }
-});*/
 
 </script>

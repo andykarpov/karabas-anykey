@@ -5,14 +5,12 @@ export class WebSerialService {
     this.writer = null;
   }
 
-  // Геттер проверки физического состояния порта
   get isPortOpen() {
     return this.port && this.port.readable && this.port.writable;
   }
 
   async connect() {
     try {
-      // Если порт уже открыт, сначала корректно закрываем его
       if (this.isPortOpen) {
         await this.disconnect();
       }
@@ -47,16 +45,13 @@ export class WebSerialService {
   async uploadConfig(configObject) {
     if (!this.isPortOpen) {
       const connected = await this.connect();
-      if (!connected) throw new Error("Не удалось открыть WebSerial порт контроллера.");
+      if (!connected) throw new Error("Unable to open WebSerial port.");
     }
 
-    // Сериализуем объект конфигурации клавиатуры в компактную строку
     const configString = JSON.stringify(configObject);
     
-    // Отправляем системную команду записи в LittleFS памяти RP2040
     await this.sendCommand(`WRITE_CONFIG:${configString}`);
-    
-    // Небольшая задержка, чтобы контроллер гарантированно успел записать буфер во Flash
+
     await new Promise(resolve => setTimeout(resolve, 150));
   }
 

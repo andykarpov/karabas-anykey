@@ -7,7 +7,7 @@
         </p>
       </div>
 
-      <!-- Переключатель слоев (Вкладки) -->
+      <!-- layer selector -->
       <div class="flex bg-gray-900 p-1 rounded-lg border border-gray-700 self-start">
         <button 
           @click="activeLayer = 'base'"
@@ -24,7 +24,7 @@
       </div>
     </div>
 
-    <!-- Интерактивная сетка маппинга текущего активного слоя -->
+    <!-- mapping grid -->
     <div class="overflow-x-auto p-4 bg-gray-950 rounded-lg border border-gray-800 space-y-4">
       <div v-for="(rowKeys, rIdx) in store.config.rowLayouts" :key="rIdx" class="flex space-x-2 pb-2">
         
@@ -33,7 +33,6 @@
             <span class="text-indigo-400">#{{ getKeyIndex(rIdx, cIdx - 1) + 1 }}</span>
           </div>
 
-          <!-- Динамический селект, привязанный к выбранному слою hidLayers[activeLayer] -->
           <select 
             v-model="store.config.hidLayers[activeLayer][getKeyIndex(rIdx, cIdx - 1)]"
             :class="[
@@ -41,7 +40,6 @@
               store.config.hidLayers[activeLayer][getKeyIndex(rIdx, cIdx - 1)] === 'FN' ? 'border-amber-500/60 text-amber-300' : 'border-gray-700 focus:border-indigo-400'
             ]"
           >
-            <!-- Выводим список кодов с учетом ограничений слоя -->
             <option v-for="code in filteredKeycodes" :key="code" :value="code">
               {{ code.replace('', '') }}
             </option>
@@ -50,7 +48,6 @@
       </div>
     </div>
 
-    <!-- Памятка для пользователя -->
     <div class="p-3 bg-gray-900/60 rounded-lg text-gray-400 flex items-start gap-2 border border-gray-800">
       <span class="text-amber-400 font-bold">💡 {{ store.$t.main.hint }}</span>
       <p v-if="activeLayer === 'base'">
@@ -68,9 +65,8 @@ import { ref, computed } from 'vue';
 import { useWizardStore } from '../stores/wizardStore';
 
 const store = useWizardStore();
-const activeLayer = ref('base'); // 'base' или 'fn'
+const activeLayer = ref('base'); // 'base' or 'fn'
 
-// Полный справочник HID кодов
 const BASE_HID_CODES = [
   'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 
   'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 
@@ -84,13 +80,10 @@ const BASE_HID_CODES = [
   'UP', 'DOWN', 'LEFT', 'RIGHT', 'HOME', 'END', 'INS', 'DEL', 'PGUP', 'PGDN'
 ];
 
-// Фильтруем коды в зависимости от того, какой слой мы сейчас настраиваем
 const filteredKeycodes = computed(() => {
   if (activeLayer.value === 'base') {
-    // Для основного слоя добавляем кнопку переключения модификатора FN
     return ['NONE', ...BASE_HID_CODES, 'FN'];
   } else {
-    // Для слоя FN добавляем вариант отсутствия действия (пропуска)
     return ['NONE', ...BASE_HID_CODES];
   }
 });

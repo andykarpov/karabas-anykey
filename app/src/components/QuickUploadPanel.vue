@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-4 w-full">
-    <!-- Интерактивная зона Drag & Drop -->
+    <!-- Drag & Drop zone -->
     <div 
       @dragover.prevent="isDragging = true"
       @dragleave.prevent="isDragging = false"
@@ -12,7 +12,7 @@
           : 'border-gray-700 bg-gray-900/60 hover:border-gray-500 hover:bg-gray-900/80'
       ]"
     >
-      <!-- Скрытый системный инпут, который мы триггерим кнопкой или кликом по зоне -->
+      <!-- hidden file input -->
       <input 
         type="file" 
         ref="fileInput" 
@@ -21,18 +21,15 @@
         @change="handleFileSelect" 
       />
 
-      <!-- Иконка для визуального якоря -->
      <BaseIcon 
         :name="parsedConfig ? 'check' : 'settings'" 
         :className="`w-8 h-8 mb-2 transition-colors ${parsedConfig ? 'text-emerald-400' : 'text-gray-500'}`" 
       />
 
-      <!-- Текстовая информация -->
       <div class="text-gray-200 font-medium mb-3 max-w-[250px] break-words">
         {{ selectedFileName || store.$t.quickUpload.dragTitle }}
       </div>
 
-      <!-- ЯВНАЯ КНОПКА ВЫБОРА (для тех, кто не пользуется Drag&Drop) -->
       <button 
         type="button"
         @click.stop="triggerFileSelect"
@@ -42,15 +39,13 @@
       </button>
     </div>
 
-    <!-- Информационная плашка об успешном парсинге -->
+    <!-- Success infoblock -->
     <div v-if="parsedConfig" class="p-2.5 bg-emerald-950/20 border border-emerald-500/30 rounded-lg text-emerald-400">
       <div>✓ {{ store.$t.quickUpload.parsedModelTitle }} <span class="font-bold text-white">{{ parsedConfig.modelName }}</span></div>
       <div>✓ {{ store.$t.quickUpload.parsedKeysTitle }} <span class="font-bold text-white">{{ parsedConfig.totalKeys }}</span></div>
     </div>
 
-    <!-- ДВЕ КНОПКИ ДЕЙСТВИЯ ПОСЛЕ ЗАГРУЗКИ КОНФИГА -->
     <div v-if="parsedConfig" class="grid grid-cols-1 sm:grid-cols-2 gap-4 animate-fade-in">
-      <!-- Кнопка 1: Перейти к редактированию раскладки -->
       <button 
         @click="editLoadedConfiguration" 
         class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-lg flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer"
@@ -59,13 +54,12 @@
         {{ store.$t.buttons.changeLayout }}
       </button>
 
-      <!-- Кнопка 2: Отправка команды в контроллер RP2040 -->
       <button 
         @click="uploadDirectlyToController" 
         :disabled="!parsedConfig || isUploading"
         class="w-full py-3 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-30 disabled:cursor-not-allowed text-white font-bold rounded-lg flex items-center justify-center gap-2 shadow-lg transition-all"
       >
-        <!-- Вращающийся спиннер во время загрузки, иначе просто галочка -->
+        <!-- busy spinner / check icon -->
         <div v-if="isUploading" class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
         <BaseIcon v-else name="check" className="w-4 h-4" />
         <span>{{ isUploading ? store.$t.quickUpload.uploadingProgressTitle : store.$t.quickUpload.uploadProgressTitle }}</span>
@@ -90,14 +84,12 @@ const isUploading = ref(false);
 const selectedFileName = ref('');
 const parsedConfig = ref(null);
 
-// Вызов системного окна выбора файла при клике на кнопку «Обзор»
 const triggerFileSelect = () => {
   if (fileInput.value) {
     fileInput.value.click();
   }
 };
 
-// Обработка выбора через проводник
 const handleFileSelect = (event) => {
   const files = event.target.files;
   if (files && files.length > 0) {
@@ -105,12 +97,10 @@ const handleFileSelect = (event) => {
   }
 };
 
-// Обработка сброса файла методом Drag & Drop
 const handleFileDrop = (event) => {
   isDragging.value = false;
   const files = event.dataTransfer.files;
   if (files && files.length > 0) {
-    // Проверяем расширение файла или его MIME-тип
     if (files[0].name.endsWith('.json') || files[0].type === "application/json") {
       processFile(files[0]);
     } else {
@@ -119,7 +109,6 @@ const handleFileDrop = (event) => {
   }
 };
 
-// Чтение файла с диска и валидация структуры
 const processFile = (file) => {
   selectedFileName.value = file.name;
   const reader = new FileReader();
@@ -135,21 +124,19 @@ const processFile = (file) => {
   reader.readAsText(file);
 };
 
-// Импортируем данные в Pinia и перебрасываем пользователя на Шаг 3 (Макросы)
 const editLoadedConfiguration = () => {
   if (!parsedConfig.value) return;
   store.config = { ...parsedConfig.value };
   store.currentStep = 3;
 };
 
-// Отправка прошивке по WebSerial протоколу
 const uploadDirectlyToController = async () => {
   isUploading.value = true;
   try {
     await serial.uploadConfig(parsedConfig.value);    
     store.config = { ...parsedConfig.value };
     alert(store.$t.alerts.uploadSuccess);
-    store.currentStep = 5; // На шаг финала
+    store.currentStep = 5; // finish step
   } catch (err) {
     alert(`${store.$t.alerts.uploadError} ${err.message}`);
   } finally {

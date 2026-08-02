@@ -4,7 +4,7 @@ import { useWizardStore } from '../wizardStore';
 import { LocalizationService } from '../../services/localization';
 import { nextTick } from 'vue';
 
-describe('useWizardStore — Локализация через Сервисный слой', () => {
+describe('wizardStore localization by service layer', () => {
   
   beforeEach(() => {
     setActivePinia(createPinia());
@@ -16,44 +16,44 @@ describe('useWizardStore — Локализация через Сервисны�
     });
   });
 
-  it('должен подгружать метаданные availableLanguages из сервиса локализации', () => {
+  it('should load metadata from the localization service', () => {
     const store = useWizardStore();
     expect(store.availableLanguages).toStrictEqual(LocalizationService.availableLanguages);
     expect(store.availableLanguages.length).toBeGreaterThan(2);
   });
 
-  it('должен корректно изменять язык при вызове setLocale() и сохранять его в LocalStorage', async () => {
+  it('should change language by setLocale() call and save it to the LocalStorage', async () => {
     vi.stubGlobal('navigator', { language: 'en-US' });
     const store = useWizardStore();
 
     store.setLocale('de');
 
-    // Ждем, пока асинхронный watch в Pinia отработает и вызовет LocalizationService.syncWithDOM
+    // waiting for pinta watch to complete syncWithDOM
     await nextTick();
     
     expect(store.currentLocale).toBe('de');
-    expect(store.$t.steps.step1.title).toBe('Parameter'); // Проверяем, что подгрузился немецкий
+    expect(store.$t.steps.step1.title).toBe('Parameter');
     expect(localStorage.setItem).toHaveBeenLastCalledWith('karabas_anykey_lang', 'de');
   });
 
-  it('должен динамически пересчитывать заголовок стэппера при смене языка', async () => {
+  it('should dynamically update the stepper header while changing language', async () => {
     vi.stubGlobal('navigator', { language: 'ru-RU' });
     const store = useWizardStore();
     store.nextStep();
     expect(store.currentStepTitle).toBe('Основные параметры модели');
 
     store.setLocale('en');
-    await nextTick(); // Ждем обновления computed зависимостей
+    await nextTick();
     expect(store.currentStepTitle).toBe('General configuration');
   });
 });
 
-describe('useWizardStore — Локализация и автоопределение языка', () => {
+describe('wizardStore localization and language auto-detectgion', () => {
   
   beforeEach(() => {
     setActivePinia(createPinia());
 
-    // ФЕЙКОВЫЙ LOCALSTORAGE ДЛЯ ТЕСТОВ: Создаем простейший мок-объект в ОЗУ
+    // LocalStorage mock
     const storeMock = {};
     vi.stubGlobal('localStorage', {
       getItem: vi.fn((key) => storeMock[key] || null),
@@ -63,19 +63,7 @@ describe('useWizardStore — Локализация и автоопределе�
     });
   });
 
-/*  it('должен успешно записывать выбранный язык в LocalStorage при вызове setLocale', () => {
-    vi.stubGlobal('navigator', { language: 'en-US' });
-    const store = useWizardStore();
-
-    store.setLocale('es');
-    
-    // Проверяем, что мок-функция была вызвана с правильными параметрами
-    expect(localStorage.setItem).toHaveBeenLastCalledWith('karabas_anykey_lang', 'es');
-  });
-*/
-
-  it('должен включить русский язык, если navigator.language возвращает ru-RU', () => {
-    // Подменяем системный объект navigator в виртуальном браузере jsdom
+  it('should set russian if navigator.language=ru-RU', () => {
     vi.stubGlobal('navigator', { language: 'ru-RU' });
 
     const store = useWizardStore();
@@ -84,7 +72,7 @@ describe('useWizardStore — Локализация и автоопределе�
     expect(store.$t.buttons.next).toBe('Вперед');
   });
 
-  it('должен упасть в дефолтный английский язык (fallback), если браузер на китайском', () => {
+  it('should set to english (fallback) if navigator.language=ch-CH', () => {
     vi.stubGlobal('navigator', { language: 'ch-CH' });
 
     const store = useWizardStore();
@@ -93,34 +81,27 @@ describe('useWizardStore — Локализация и автоопределе�
     expect(store.$t.buttons.next).toBe('Next');
   });
 
-  it('должен корректно переключать язык при вызове setLocale()', () => {
+  it('should change language by setLocale()', () => {
     vi.stubGlobal('navigator', { language: 'en-US' });
     const store = useWizardStore();
 
     expect(store.currentLocale).toBe('en');
     
-    // Переключаем на русский
     store.setLocale('ru');
     expect(store.currentLocale).toBe('ru');
     expect(store.$t.buttons.back).toBe('Назад');
 
-    // Переключаем обратно на английский
     store.setLocale('en');
     expect(store.currentLocale).toBe('en');
     expect(store.$t.buttons.back).toBe('Back');
   });
 
-  it('должен динамически переводить справочник шагов в стэппере при смене языка', () => {
+  it('should translate stepper', () => {
     vi.stubGlobal('navigator', { language: 'ru-RU' });
     const store = useWizardStore();
 
-    // На русском языке первый шаг в стэппере
     expect(store.stepsDictionary[0].title).toBe('Параметры');
-
-    // Переключаем локаль
     store.setLocale('en');
-    
-    // Проверяем, что computed-свойство стэппера мгновенно пересчиталось на английский
     expect(store.stepsDictionary[0].title).toBe('Params');
   });
 

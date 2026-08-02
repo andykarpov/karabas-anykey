@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-6">
-    <!-- Шапка шага с индикатором статуса и кнопкой реанимации -->
+    <!-- header + reconnect button and status indicator -->
     <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
       <div>
         <p class="text-gray-200 mt-1">
@@ -8,7 +8,6 @@
         </p>
       </div>
 
-      <!-- Индикатор и кнопка сброса порта -->
       <div v-if="isConnected" class="flex flex-col sm:flex-row items-start sm:items-center gap-3">
         <div class="font-medium">
           {{ store.$t.polling.status.title }} 
@@ -25,7 +24,7 @@
       </div>
     </div>
     
-    <!-- Экран первичного подключения -->
+    <!-- connect button -->
     <div v-if="!isConnected" class="flex flex-col items-center justify-center p-12 border-2 border-dashed border-gray-700 rounded-lg bg-gray-900/20">
       <p class="mb-4 text-gray-200 text-center">{{ store.$t.polling.connect}} </p>
       <button @click="connectDevice" class="px-6 py-3 bg-emerald-600 text-white font-bold rounded-lg hover:bg-emerald-500 transition-all cursor-pointer shadow-lg">
@@ -33,10 +32,9 @@
       </button>
     </div>
 
-    <!-- Интерактивная панель опроса -->
+    <!-- poll panel -->
     <div v-else class="space-y-4">
       <div class="p-6 bg-indigo-950/40 border border-indigo-500/30 rounded-lg text-center relative overflow-hidden shadow-inner">
-        <!-- Анимированная полоса задержки -->
         <div v-if="isDelaying" class="absolute bottom-0 left-0 h-1 bg-indigo-500 w-full opacity-70"></div>
 
         <p class="uppercase tracking-wider text-indigo-400 font-bold">{{ store.$t.polling.pressKey }}</p>
@@ -45,13 +43,13 @@
         </h3>
         <p class="text-gray-400 font-medium">{{ store.$t.polling.progress }} {{ pollingIndex }} {{ store.$t.polling.from }} {{ store.config.totalKeys }}</p>
         
-        <!-- Оповещение от Сторожевого Таймера -->
+        <!-- watchdog info -->
         <div v-if="isPortStalled" class="mt-4 p-3 bg-red-950/40 border border-red-500/30 rounded-lg text-red-300 font-semibold leading-relaxed">
           ⚠ {{ store.$t.polling.watchdog }}
         </div>
       </div>
 
-      <!-- Кнопка удаления последнего шага (Откат) -->
+      <!-- revert button -->
       <div class="flex justify-between items-center">
         <span class="text-gray-200">{{ store.$t.polling.pollHistory }}</span>
         <button 
@@ -63,7 +61,7 @@
         </button>
       </div>
 
-      <!-- Лог сопоставления пинов -->
+      <!-- log -->
       <div class="bg-gray-950 p-4 rounded-lg border border-gray-800 overflow-y-auto font-mono shadow-inner">
         <div v-for="(log, idx) in store.config.matrixMap" :key="idx" class="text-emerald-400 flex items-center justify-between border-b border-gray-900/60 pb-1">
           <span>✓ {{ store.$t.polling.log.key }} <strong class="text-white">[{{ store.config.hidLayers.base[log.keyIndex].replace('KEY_', '') }}]</strong> {{ store.$t.polling.log.assigned }} [{{ log.pinA }}] {{ store.$t.polling.log.and }} [{{ log.pinB }}]</span>
@@ -91,7 +89,7 @@ const serial = new WebSerialService();
 const isConnected = ref(false);
 const isListening = ref(false);
 const isDelaying = ref(false);
-const isPortStalled = ref(false); // Флаг зависания UART по таймауту
+const isPortStalled = ref(false);
 const pollingIndex = ref(0);
 
 const lastRegisteredPair = ref({ pinA: null, pinB: null });
@@ -103,7 +101,7 @@ const currentTargetKeyName = computed(() => {
   return hidCode ? hidCode.replace('KEY_', '') : store.$t.polling.log.finish;
 });
 
-// Запуск Сторожевого Таймера на 10 секунд
+// start watchdog timer for 10s
 const startWatchdog = () => {
   clearWatchdog();
   isPortStalled.value = false;
@@ -134,7 +132,6 @@ const connectDevice = async () => {
   }
 };
 
-// Функция ЭКСТРЕННОЙ реанимации порта без потери прогресса
 const reconnectPort = async () => {
   console.log('🔄 [Watchdog]: Running hot reconnecting proc...');
   clearWatchdog();
@@ -144,17 +141,13 @@ const reconnectPort = async () => {
   isListening.value = false;
   isDelaying.value = false;
   
-  // Жестко закрываем старые зависшие системные потоки Chrome/Linux
   await serial.disconnect();
   isConnected.value = false;
   
-  // Открываем порт заново
   if (await serial.connect()) {
     isConnected.value = true;
     console.log(`✅ [Watchdog]: Port connected. Back to polling key #${pollingIndex.value}`);
-    // Напоминаем плате, что мы в режиме настройки
     await serial.sendCommand('START_CONFIG');
-    // Бесшовно продолжаем опрос
     startPollCycle();
   } else {
     alert(store.$t.alerts.reconnectError);
@@ -190,10 +183,8 @@ const startPollCycle = async () => {
     const cmd = `POLL_KEY_${pollingIndex.value}`;
     await serial.sendCommand(cmd);
     
-    // Ожидаем ответ от платы
     const response = await serial.readResponse();
     
-    // Если response === null, значит поток чтения закрылся со стороны ОС
     if (response === null) {
       throw new Error(store.$t.alerts.serialError);
     }
@@ -225,7 +216,7 @@ const startPollCycle = async () => {
         startPollCycle();
       }, 400);
     } else {
-      startPollCycle(); // Если прилетел мусор — перезапускаем такт
+      startPollCycle();
     }
 
   } catch (err) {
@@ -233,19 +224,13 @@ const startPollCycle = async () => {
     clearWatchdog();
     isPortStalled.value = true;
     isListening.value = false;
-
-    // Вместо зависания — автоматически запускаем горячее переподключение!
     console.log('🔄 [Auto-Reconnect]: Trying to hot reconnect without terminating the UART session...');
-    
-    // Делаем паузу 500мс, чтобы Linux успел создать новый /dev/ttyACM0
     setTimeout(async () => {
       await reconnectPort();
     }, 500);
   }
 };
 
-
-// Функция удаления последнего замера (Откат на 1 кнопку назад)
 const stepBack = () => {
   if (pollingIndex.value <= 0) return;
 

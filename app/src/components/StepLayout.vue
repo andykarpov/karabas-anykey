@@ -13,7 +13,6 @@
       </div>
     </div>
 
-    <!-- Индикатор распределения клавиш -->
     <div class="p-4 rounded-lg border" :class="store.allocatedKeysCount === store.config.totalKeys ? 'bg-emerald-950/30 border-emerald-500/50 text-emerald-300' : 'bg-amber-950/30 border-amber-500/50 text-amber-300'">
       <div class="flex justify-between font-medium">
         <span>{{ store.$t.layout.needAssign }} {{ store.config.totalKeys }} {{ store.$t.layout.keys }}</span>
