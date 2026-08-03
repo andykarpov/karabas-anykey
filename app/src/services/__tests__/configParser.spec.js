@@ -51,7 +51,7 @@ describe('ConfigParserService', () => {
         { keyIndex: 0, pinA: 0, pinB: 1 },
         { keyIndex: 1, pinA: 0, pinB: 2 }
       ],
-      hidLayers: { base: ['KEY_A', 'KEY_B'], fn: ['KEY_NONE', 'KEY_NONE'] }
+      hidLayers: { base: ['A', 'B'], fn: ['NONE', 'NONE'] }
     };
 
     const repaired = ConfigParserService.validateAndRepair(brokenJson);
