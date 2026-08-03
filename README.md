@@ -2,9 +2,7 @@
 
 **Karabas AnyKey** — это развитие проекта **ZX-Unikeyboard PS/2** на новом железе (RP2040). Основная фишка проекта - веб-конфигуратор, с помощью которого можно задать раскладку для конкретной матрицы, опросить физическую матрицу и залить конфигурацию в RP2040, без единой строчки кода.
 
-В данный момент полноценно уже работает USB клавиатура.
-
-В планах приделать PS/2 (на отдельных GPIO), так что одна клава может быть одновременно и usb, и ps/2 :)
+В данный момент полноценно уже работает USB клавиатура. PS/2 эмуляцию нужно тестировать.
 
 ---
 
@@ -17,6 +15,19 @@
 
 ---
 
+## Ревизии плат
+
+### Rev.A
+
+![image](https://github.com/andykarpov/karabas-anykey/blob/master/docs/karabas-anykey-revA-top.png?raw=true)
+![image](https://github.com/andykarpov/karabas-anykey/blob/master/docs/karabas-anykey-revA-bottom.png?raw=true)
+
+### Rev.B
+
+![image](https://github.com/andykarpov/karabas-anykey/blob/master/docs/karabas-anykey-revB-top.png?raw=true)
+![image](https://github.com/andykarpov/karabas-anykey/blob/master/docs/karabas-anykey-revB-bottom.png?raw=true)
+
+---
 
 ## 🚀 Развертывание и Разработка
 
