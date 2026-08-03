@@ -30,8 +30,10 @@ write:
 
 % c-sdk {
 
+  #include "config.h"
+
   void ps2write_program_init(PIO pio, uint sm, uint offset) {
-    pio_sm_config c = ps2write_program_get_default_config(offset);
+    pio_sm_config c = ps2write_program_get_default_config(offset); 
 
     pio_gpio_init(pio, PIN_EXT1);
     pio_gpio_init(pio, PIN_EXT2);

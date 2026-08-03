@@ -7,7 +7,6 @@
 #if !PICO_NO_HARDWARE
 #include "hardware/pio.h"
 #endif
-#include "config.h"
 
 // -------- //
 // ps2write //
@@ -53,8 +52,9 @@ static inline pio_sm_config ps2write_program_get_default_config(uint offset) {
     return c;
 }
 
+  #include "config.h"
   void ps2write_program_init(PIO pio, uint sm, uint offset) {
-    pio_sm_config c = ps2write_program_get_default_config(offset);
+    pio_sm_config c = ps2write_program_get_default_config(offset); 
     pio_gpio_init(pio, PIN_EXT1);
     pio_gpio_init(pio, PIN_EXT2);
     sm_config_set_clkdiv(&c, 1250);
