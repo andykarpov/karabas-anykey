@@ -7,6 +7,7 @@
 #if !PICO_NO_HARDWARE
 #include "hardware/pio.h"
 #endif
+#include "config.h"
 
 // -------- //
 // ps2write //
@@ -51,75 +52,17 @@ static inline pio_sm_config ps2write_program_get_default_config(uint offset) {
     sm_config_set_wrap(&c, offset + ps2write_wrap_target, offset + ps2write_wrap);
     return c;
 }
-#endif
-
-// ------- //
-// ps2read //
-// ------- //
-
-#define ps2read_wrap_target 0
-#define ps2read_wrap 16
-#define ps2read_pio_version 0
-
-static const uint16_t ps2read_program_instructions[] = {
-            //     .wrap_target
-    0xe000, //  0: set    pins, 0
-    0x208e, //  1: wait   1 gpio, 14
-    0x2040, //  2: wait   0 irq, 0
-    0x00c0, //  3: jmp    pin, 0
-    0xe001, //  4: set    pins, 1
-    0xe028, //  5: set    x, 8
-    0xe000, //  6: set    pins, 0
-    0x4001, //  7: in     pins, 1
-    0xe001, //  8: set    pins, 1
-    0x0046, //  9: jmp    x--, 6
-    0xe000, // 10: set    pins, 0
-    0xa042, // 11: nop
-    0xe001, // 12: set    pins, 1
-    0xe003, // 13: set    pins, 3
-    0xa042, // 14: nop
-    0xe002, // 15: set    pins, 2
-    0xa042, // 16: nop
-            //     .wrap
-};
-
-#if !PICO_NO_HARDWARE
-static const struct pio_program ps2read_program = {
-    .instructions = ps2read_program_instructions,
-    .length = 17,
-    .origin = -1,
-    .pio_version = ps2read_pio_version,
-#if PICO_PIO_VERSION > 0
-    .used_gpio_ranges = 0x1
-#endif
-};
-
-static inline pio_sm_config ps2read_program_get_default_config(uint offset) {
-    pio_sm_config c = pio_get_default_sm_config();
-    sm_config_set_wrap(&c, offset + ps2read_wrap_target, offset + ps2read_wrap);
-    return c;
-}
 
   void ps2write_program_init(PIO pio, uint sm, uint offset) {
     pio_sm_config c = ps2write_program_get_default_config(offset);
-    pio_gpio_init(pio, CLOCKOUT);
-    pio_gpio_init(pio, DATAOUT);
+    pio_gpio_init(pio, PIN_EXT1);
+    pio_gpio_init(pio, PIN_EXT2);
     sm_config_set_clkdiv(&c, 1250);
-    sm_config_set_jmp_pin(&c, CLOCKIN);
-    sm_config_set_set_pins(&c, CLOCKOUT, 1);
-    sm_config_set_out_pins(&c, DATAOUT, 1);
+//    sm_config_set_jmp_pin(&c, CLOCKIN);
+    sm_config_set_set_pins(&c, PIN_EXT1, 1);
+    sm_config_set_out_pins(&c, PIN_EXT2, 1);
     sm_config_set_out_shift(&c, true, false, 11);
-    pio_sm_set_consecutive_pindirs(pio, sm, CLOCKOUT, 2, true);
-    pio_sm_init(pio, sm, offset, &c);
-    pio_sm_set_enabled(pio, sm, true);
-  }
-  void ps2read_program_init(PIO pio, uint sm, uint offset) {
-    pio_sm_config c = ps2read_program_get_default_config(offset);
-    sm_config_set_clkdiv(&c, 1875);
-    sm_config_set_jmp_pin(&c, DATAIN);
-    sm_config_set_set_pins(&c, CLOCKOUT, 2);
-    sm_config_set_in_pins(&c, DATAIN);
-    sm_config_set_in_shift(&c, true, true, 9);
+    pio_sm_set_consecutive_pindirs(pio, sm, PIN_EXT1, 2, true);
     pio_sm_init(pio, sm, offset, &c);
     pio_sm_set_enabled(pio, sm, true);
   }

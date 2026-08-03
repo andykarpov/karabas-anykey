@@ -27,57 +27,22 @@ write:
   jmp    x--, loop                  // iterate
 
 
-.program ps2read
-
-restart:
-  set    pins, 0                    // set clock and data high
-  wait   1 gpio, 14  // CLOCKIN=14  // wait for clock to be pulled high
-  wait   0 irq, 0                   // wait for busy flag to get cleared
-  jmp    pin, restart               // restart if not receiving
-  set    pins, 1                    // clock low
-  set    x, 8                       // set loop counter
-
-loop:
-  set    pins, 0                    // clock high
-  in     pins, 1                    // read a bit into ISR
-  set    pins, 1                    // clock low
-  jmp    x--, loop                  // iterate
-  set    pins, 0                    // clock high
-  nop                               // cycle delay
-  set    pins, 1                    // data high, clock low
-  set    pins, 3                    // data low, clock low
-  nop                               // cycle delay
-  set    pins, 2                    // data low, clock high
-  nop                               // cycle delay
 
 % c-sdk {
 
   void ps2write_program_init(PIO pio, uint sm, uint offset) {
     pio_sm_config c = ps2write_program_get_default_config(offset);
 
-    pio_gpio_init(pio, CLOCKOUT);
-    pio_gpio_init(pio, DATAOUT);
+    pio_gpio_init(pio, PIN_EXT1);
+    pio_gpio_init(pio, PIN_EXT2);
 
     sm_config_set_clkdiv(&c, 1250);
-    sm_config_set_jmp_pin(&c, CLOCKIN);
-    sm_config_set_set_pins(&c, CLOCKOUT, 1);
-    sm_config_set_out_pins(&c, DATAOUT, 1);
+//    sm_config_set_jmp_pin(&c, CLOCKIN);
+    sm_config_set_set_pins(&c, PIN_EXT1, 1);
+    sm_config_set_out_pins(&c, PIN_EXT2, 1);
     sm_config_set_out_shift(&c, true, false, 11);
 
-    pio_sm_set_consecutive_pindirs(pio, sm, CLOCKOUT, 2, true);
-    pio_sm_init(pio, sm, offset, &c);
-    pio_sm_set_enabled(pio, sm, true);
-  }
-
-  void ps2read_program_init(PIO pio, uint sm, uint offset) {
-    pio_sm_config c = ps2read_program_get_default_config(offset);
-
-    sm_config_set_clkdiv(&c, 1875);
-    sm_config_set_jmp_pin(&c, DATAIN);
-    sm_config_set_set_pins(&c, CLOCKOUT, 2);
-    sm_config_set_in_pins(&c, DATAIN);
-    sm_config_set_in_shift(&c, true, true, 9);
-
+    pio_sm_set_consecutive_pindirs(pio, sm, PIN_EXT1, 2, true);
     pio_sm_init(pio, sm, offset, &c);
     pio_sm_set_enabled(pio, sm, true);
   }

@@ -16,6 +16,7 @@
 #include "Adafruit_TinyUSB.h"
 #include "parser.h"
 #include "matrix_config.h"
+#include "ps2kbd.h"
 
 uint8_t matrixState[MAX_ROWS][MAX_COLS]; 
 KeyboardState globalState;
@@ -297,6 +298,7 @@ void setup()
 
   Serial.begin(115200);
   usb_hid.begin();
+  kb_init();
 
   // re-enumeration
   if (TinyUSBDevice.mounted()) {
@@ -372,12 +374,15 @@ void loop()
 
     if (!usb_hid.ready()) return;
 
+    usb_hid.keyboardReport(0, activeModifiers, activeReportCodes);
+    kb_send_report(activeModifiers, activeReportCodes, prevModifiers, prevReportCodes);
+
     prevModifiers = activeModifiers;
     memcpy(prevReportCodes, activeReportCodes, 6);
-    usb_hid.keyboardReport(0, activeModifiers, activeReportCodes);
-    // todo: kb_send_key for each activeModifiers, activeReportCodes + remember prev state for each
     delay(2);
   }
+
+  kb_task();
 
   delay(8);
 

@@ -29,7 +29,7 @@
 
 bool kb_enabled = true;
 bool phy_locked = false;
-extern int8_t kb_set_led;
+int8_t kb_set_led;
 
 uint8_t kb_modifiers = 0;
 uint8_t kb_repeat_key = 0;
@@ -73,7 +73,7 @@ uint32_t ps2_frame(uint8_t data) {
 
 void ps2_send(uint8_t len) {
   phy_packet[0] = len;
-  board_led_write(1);
+  //board_led_write(1);
   queue_try_add(&phy_packets, &phy_packet);
 }
 
@@ -82,7 +82,7 @@ void kb_set_leds(uint8_t data) {
   kb_set_led = led2ps2[data];
 }
 
-int64_t reset_callback() {
+int64_t reset_callback(alarm_id_t, void *user_data) {
   kb_set_leds(0);
   phy_packet[1] = 0xaa;
   ps2_send(1);
@@ -104,7 +104,7 @@ bool key_is_extended(uint8_t key) {
         (key >= HID_KEY_GUI_LEFT && key != HID_KEY_SHIFT_RIGHT);
 }
 
-int64_t kb_repeat_callback() {
+int64_t kb_repeat_callback(alarm_id_t, void *user_data) {
   if(kb_repeat_key) {
     if(kb_enabled) {
       uint8_t len = 0;
@@ -254,7 +254,7 @@ void kb_task() {
       if(phy_sent == phy_packet[0]) {
         phy_sent = 0;
         queue_try_remove(&phy_packets, &phy_packet);
-        board_led_write(0);
+        //board_led_write(0);
       } else {
         phy_sent++;
         phy_last_tx = phy_packet[phy_sent];
@@ -294,6 +294,26 @@ void kb_task() {
 
 void kb_init() {
   ps2write_program_init(pio0, 0, pio_add_program(pio0, &ps2write_program));
-  ps2read_program_init(pio0, 1, pio_add_program(pio0, &ps2read_program));
   queue_init(&phy_packets, 9, 32);
+}
+
+void kb_send_report(uint8_t modifiers, uint8_t report[6], uint8_t prevModifiers, uint8_t prevReport[6]) {
+
+  // send modifiers press/release
+  if(modifiers != prevModifiers) {
+    for(uint8_t i = 0; i < 8; i++) {
+      if((modifiers >> i & 1) != (prevModifiers >> i & 1)) {
+        kb_send_key(i + HID_KEY_CONTROL_LEFT, modifiers >> i & 1);
+      }
+    }
+  }
+
+  // send report keys
+  for(uint8_t i = 0; i < 6; i++) {
+    for(uint8_t j = 0; j < 8; j++) {
+      if((report[i] >> j & 1) != (prevReport[i] >> j & 1)) {
+        kb_send_key(i*8+j, report[i] >> j & 1);
+      }
+    }
+  }
 }

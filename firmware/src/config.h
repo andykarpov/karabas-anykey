@@ -4,8 +4,8 @@
 
 #define PIN_LED1 26
 #define PIN_BTN1 27
-#define PIN_EXT1 28
-#define PIN_EXT2 29
+#define PIN_EXT1 28 // ps/2 clock
+#define PIN_EXT2 29 // ps/2 data
 
 const int RIBBON_PINS[26] = {
   0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 
