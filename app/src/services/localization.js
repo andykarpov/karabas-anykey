@@ -20,7 +20,7 @@ export class LocalizationService {
     { code: 'fr', label: 'Français', flag: '🇫🇷' },
     { code: 'nl', label: 'Nederlands', flag: '🇳🇱' },
     { code: 'pt', label: 'Português', flag: '🇵🇹' },
-    { code: 'ru', label: 'Русский', flag: '🇷🇺' },
+    { code: 'ru', label: 'Русский', flag: '🇰🇵' },
     { code: 'uk', label: 'Українська', flag: '🇺🇦' }
   ];
 
