@@ -26,8 +26,10 @@ inline bool applyConfiguration(const char* jsonString, KeyboardState& state) {
   state.rowsCount = rPins.size();
   state.colsCount = cPins.size();
 
-  if (state.totalConfiguredKeys == 0 || state.rowsCount == 0 || state.colsCount == 0) {
-    return false; 
+  if (state.totalConfiguredKeys <= 0 || state.rowsCount == 0 || state.colsCount == 0 ||
+      state.rowsCount > MAX_ROWS || state.colsCount > MAX_COLS) {
+    state.clear();
+    return false;
   }
 
   state.rowPins = new int[state.rowsCount];
@@ -53,7 +55,17 @@ inline bool applyConfiguration(const char* jsonString, KeyboardState& state) {
       if(state.rowPins[r] == pinA) { state.keys[i].rowIdx = r; break; } 
     }
     for(int c = 0; c < state.colsCount; c++) { 
-      if(state.colPins[c] == pinB) { state.keys[i].colIdx = c; break; } 
+      if(state.colPins[c] == pinB) { state.keys[i].colIdx = c; break; }
+    }
+
+    // pinA must be a row and pinB a col, otherwise the scan would index matrixState out of bounds
+    if (state.keys[i].rowIdx < 0 || state.keys[i].colIdx < 0) {
+#ifdef ARDUINO
+      Serial.print("ERROR: Key "); Serial.print(i);
+      Serial.println(" pins do not match topology rows/cols");
+#endif
+      state.clear();
+      return false;
     }
 
     bool isMod = false;
